@@ -31,9 +31,17 @@ if (served) check(textureBytes.cards >= 5 && textureBytes.card + textureBytes.fu
   `scrolling loads every card with card-sized textures (${textureBytes.cards} cards, ${((textureBytes.card + textureBytes.full) / 1e6).toFixed(1)} MB in all; full textures would be about 39 MB)`);
 else console.log("skip  card textures: the served data release has none yet (published before elev_card.webp existed)");
 await page.evaluate(() => window.scrollTo(0, 0));
-const cards = await page.$$eval(".card", (c) => c.map((x) => x.classList.contains("missing")));
+const cards = await page.$$eval("#cards .card", (c) => c.map((x) => x.classList.contains("missing")));
 check(cards.length === 7 && cards.every((m) => !m), `gallery: 7 region cards, none missing (${cards.length})`);
 check((await page.$$eval("#plan tbody tr", (r) => r.length)) === 7, "data plan table has 7 rows");
+// the other styles by height: four cards (every style but the default) drawn on one region, which the picker changes
+await page.locator("#styles").scrollIntoViewIfNeeded();
+await page.waitForFunction(() => window.__relief.styles() === 4 && window.__relief.loading() === 0, null, { timeout: 120000 });
+check((await page.$$eval("#styles .card canvas", (c) => c.filter((x) => x.width > 300).length)) === 4, "four style cards drawn besides the default");
+await page.click('#stylearea button[data-v="norwegian_sea"]');
+await page.waitForFunction(() => window.__relief.styleArea() === "norwegian_sea" && window.__relief.styles() === 4, null, { timeout: 120000 });
+check((await page.$eval('#stylearea button[data-v="norwegian_sea"]', (e) => e.getAttribute("aria-pressed"))) === "true", "the style cards follow the region picker");
+await page.evaluate(() => window.scrollTo(0, 0));
 await shot("gallery");
 
 await page.goto(`${BASE}/explore.html?area=north_sea`, { waitUntil: "networkidle", timeout: 90000 }); await ready();

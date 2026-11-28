@@ -2,6 +2,8 @@
 // (height = base + (R*256 + G) * step), then copies the result into the target 2D canvas.
 // Techniques are uniforms: colour ramp (linear or stepped), hillshade (none, single light, soft
 // multi-directional, soft with a baked sky-view factor as ambient light), illuminated (Tanaka) contours, coastline, glacier white.
+// A style by height (palette.js heightStyle, `byStop`) brings its own stops in metres and lays the shade on as
+// scripts/base_tint.py does for a finished ground: in soft light, or towards two tones.
 
 const VS = `#version 300 es
 in vec2 p; out vec2 uv;
@@ -24,6 +26,9 @@ uniform float uLandInt, uSeaInt;           // contour intervals, metres
 uniform vec3 uIceCol, uIceEdge, uCoastCol, uHi, uLo;
 uniform int uDark;
 uniform float uTpp;  // texels per screen pixel: > 1 when the map is shown smaller than its data
+uniform int uByStop;  // 1: the ramp table is laid out by stop, every interval between two stops the same width (styles by height)
+uniform int uBlend;   // how the shade is laid on: 0 multiplied, 1 in soft light, 2 towards two tones (as base_tint.py lays it on a ground)
+uniform vec3 uToneLo, uToneHi; uniform float uToneK;  // the tones of slopes away from and towards the light, and how far they go
 
 float hAt(ivec2 t){ t = clamp(t, ivec2(0), ivec2(uTex)-1); vec4 c = texelFetch(uElev, t, 0);
   return uBase + (floor(c.r*255.+.5)*256. + floor(c.g*255.+.5)) * uStep; }
@@ -39,14 +44,25 @@ float bandOf(float v, bool land){ // stepped: snap to the middle of the band con
   for (int k = 0; k < 12; k++){ int n = land ? uNLand : uNSea; if (k >= n) break;
     float s = land ? uLandStops[k] : uSeaStops[k]; if (v >= s) { lo = s; hi = (k+1 < n) ? (land ? uLandStops[k+1] : uSeaStops[k+1]) : s + (s-lo+1.); } }
   return (lo + hi) * 0.5; }
+float stopT(float v, bool land, bool stepped){ // by stop: the place of v in a table with one equal interval per pair of stops; a class sits on its lower stop
+  int n = land ? uNLand : uNSea; float t = 0.;
+  for (int k = 0; k < 12; k++){ if (k >= n) break;
+    float s = land ? uLandStops[k] : uSeaStops[k]; if (v < s) break;
+    float e = (k+1 < n) ? (land ? uLandStops[k+1] : uSeaStops[k+1]) : s;
+    t = float(k) + ((stepped || e <= s) ? 0. : clamp((v - s) / (e - s), 0., 1.)); }
+  return (.5 + t / float(max(n - 1, 1)) * 255.) / 256.; }  // on the centres of the table's 256 texels
+vec3 softLight(vec3 b, float s){ // the web's soft-light rule with a grey on top: mid grey leaves the base as it is
+  vec3 d = mix(((16.*b - 12.)*b + 4.)*b, sqrt(b), step(.25, b));
+  return s <= .5 ? b - (1. - 2.*s)*b*(1. - b) : b + (2.*s - 1.)*(d - b); }
 // ramp rows (5): 0 temperate land, 1 boreal land, 2 tundra land, 3 arid land, 4 sea
 vec3 row(float t, float r){ return texture(uRamp, vec2(clamp(t,0.,1.), (r + .5) / 5.)).rgb; }
 vec3 ramp(float z){
-  if (z > 0.) { float t = (uStepped == 1 ? bandOf(z, true) : z) / uLandMax;
+  if (z > 0.) { float t = uByStop == 1 ? stopT(z, true, uStepped == 1) : (uStepped == 1 ? bandOf(z, true) : z) / uLandMax;
     if (uZoneOn == 0) return row(t, 0.);
     vec3 w = texture(uZones, mix(uZV.xy, uZV.zw, uv)).rgb; float a = max(0., 1. - w.r - w.g - w.b);
     return row(t, 0.)*w.r + row(t, 1.)*w.g + row(t, 2.)*w.b + row(t, 3.)*a; }
-  float d = -z; float v = uSeaStepped == 1 ? bandOf(d, false) : d; return row(v/uSeaMax, 4.); }
+  float d = -z; if (uByStop == 1) return row(stopT(d, false, uSeaStepped == 1), 4.);
+  float v = uSeaStepped == 1 ? bandOf(d, false) : d; return row(v/uSeaMax, 4.); }
 float lightAt(vec3 n, float az, float alt){ vec3 L = vec3(sin(az)*cos(alt), cos(az)*cos(alt), sin(alt)); return max(dot(n, L), 0.); }
 float softAt(vec3 n){ // soft: six lights round the compass weighted to the north-west, plus sky light
   float acc = 0., wsum = 0.;
@@ -70,7 +86,11 @@ void main(){
     float svf = texture(uSky, mix(uSV.xy, uSV.zw, uv)).r;   // the baked sky-view factor, as scripts/sky_view.py
     sh = softAt(n) * (1. - uSkyK * (1. - svf)); }
   float k = z > 0. ? uShadeK : uSeaShadeK;
-  if (uShade > 0) col *= mix(1., clamp(sh, 0., 1.6), k);
+  if (uShade > 0 && uBlend == 0) col *= mix(1., clamp(sh, 0., 1.6), k);
+  if (uShade > 0 && uBlend > 0) { // the neutral shade of base_tint.py (flat ground mid grey, slopes stretched 2.5 x from a hillshade with flat ground at 180), at the style's strength k
+    float s = clamp(.5 + (min(sh, 255./180.) - 1.) * (180./255.) * 2.5 * k, 0., 1.);
+    if (uBlend == 1) col = softLight(col, s);
+    else { float t = (s - .5) * 2.; col = mix(col, t < 0. ? uToneLo : uToneHi, clamp(abs(t), 0., 1.) * uToneK); } }
   if (uContours > 0) {
     float zs = hs(uv, px * max(1.5, m));
     float I = zs > 0. ? uLandInt : uSeaInt; float f = (zs > 0. ? zs : -zs) / I;
@@ -89,6 +109,22 @@ void main(){
 }`;
 
 export const hex = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+
+// OKLab, as scripts/base_tint.py: a linear style by height runs between its stops there. Colours are sRGB, 0 to 1.
+const M1 = [[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566], [0.0883024619, 0.2817188376, 0.6299787005]];
+const M2 = [[0.2104542553, 0.7936177850, -0.0040720468], [1.9779984951, -2.4285922050, 0.4505937099], [0.0259040371, 0.7827717662, -0.8086757660]];
+const M2I = [[1, 0.3963377774, 0.2158037573], [1, -0.1055613458, -0.0638541728], [1, -0.0894841775, -1.2914855480]];
+const M1I = [[4.0767416621, -3.3077115913, 0.2309699292], [-1.2684380046, 2.6097574011, -0.3413193965], [-0.0041960863, -0.7034186147, 1.7076147010]];
+const mul = (m, v) => m.map((r) => r[0] * v[0] + r[1] * v[1] + r[2] * v[2]);
+export const oklab = (c) => mul(M2, mul(M1, c.map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))).map(Math.cbrt));
+export const fromOklab = (lab) => mul(M1I, mul(M2I, lab).map((v) => v ** 3)).map((v) => { v = Math.min(1, Math.max(0, v)); return v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055; });
+// The colour at place u (0 to 1) of a ramp laid out by stop: the nearest stop's where stepped, else between the two stops in OKLab.
+export function stopColour(cols, u, stepped) {
+  const x = Math.min(1, Math.max(0, u)) * (cols.length - 1);
+  if (stepped) return hex(cols[Math.round(x)]);
+  const k = Math.min(cols.length - 2, Math.floor(x)), a = oklab(hex(cols[k])), b = oklab(hex(cols[k + 1]));
+  return fromOklab(a.map((v, j) => v + (b[j] - v) * (x - k)));
+}
 
 export function createRenderer() {
   const cv = document.createElement("canvas");
@@ -114,9 +150,12 @@ export function createRenderer() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     textures.set(key, t); return t;
   }
-  function rampTex(lands, sea) {  // 256 x 5 colour table: four land rows (climate zones) and the sea
+  function rampTex(lands, sea, style) {  // 256 x 5 colour table: four land rows (climate zones) and the sea
     const W = 256, data = new Uint8Array(W * 5 * 4);
-    [...lands, sea].forEach((stops, row) => { for (let i = 0; i < W; i++) {
+    if (style.byStop) {  // stops are [metres, colour]; the shader finds the place between them (stopT), so the table holds colours only
+      [...lands, sea].forEach((stops, row) => { const cols = stops.map((s) => s[1]), stepped = row < 4 ? style.stepped : (style.seaStepped ?? style.stepped);
+        for (let i = 0; i < W; i++) { const c = stopColour(cols, i / (W - 1), stepped); for (let j = 0; j < 3; j++) data[(row * W + i) * 4 + j] = Math.round(c[j] * 255); data[(row * W + i) * 4 + 3] = 255; } });
+    } else [...lands, sea].forEach((stops, row) => { for (let i = 0; i < W; i++) {
       const t = i / (W - 1); let k = 0; while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
       const [t0, c0] = stops[k], [t1, c1] = stops[k + 1], f = Math.min(1, Math.max(0, (t - t0) / (t1 - t0 || 1)));
       const a = hex(c0), b = hex(c1); for (let j = 0; j < 3; j++) data[(row * W + i) * 4 + j] = Math.round((a[j] + (b[j] - a[j]) * f) * 255); data[(row * W + i) * 4 + 3] = 255; } });
@@ -133,7 +172,7 @@ export function createRenderer() {
     const t0 = performance.now();
     gl.activeTexture(gl.TEXTURE2);
     const z4 = style.zones ? [style.zones.temperate, style.zones.boreal, style.zones.tundra, style.zones.arid] : [style.land, style.land, style.land, style.land];
-    const r = rampTex(z4, style.sea);  // created on unit 2 so it cannot displace the elevation or ice textures
+    const r = rampTex(z4, style.sea, style);  // created on unit 2 so it cannot displace the elevation or ice textures
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex(src.key, src.elev)); gl.uniform1i(U("uElev"), 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, src.ice ? tex(src.key + ":ice", src.ice, { filter: gl.LINEAR, format: "r" }) : null); gl.uniform1i(U("uIce"), 1);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, r); gl.uniform1i(U("uRamp"), 2);
@@ -152,6 +191,9 @@ export function createRenderer() {
     gl.uniform1i(U("uNLand"), style.landStops.length); gl.uniform1i(U("uNSea"), style.seaStops.length);
     gl.uniform1i(U("uStepped"), style.stepped ? 1 : 0);
     gl.uniform1i(U("uSeaStepped"), (style.seaStepped ?? style.stepped) ? 1 : 0);  // default: same as land
+    gl.uniform1i(U("uByStop"), style.byStop ? 1 : 0);
+    gl.uniform1i(U("uBlend"), { soft: 1, tones: 2 }[style.blend] ?? 0);
+    gl.uniform3f(U("uToneLo"), ...hex(style.tones?.[0] ?? "#000000")); gl.uniform3f(U("uToneHi"), ...hex(style.tones?.[1] ?? "#ffffff")); gl.uniform1f(U("uToneK"), style.tones?.[2] ?? 0);
     const sky = style.shade === "sky" && src.sky;  // no baked sky view (tile views, regions without one): fall back to soft
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, sky ? tex(src.key + ":sky", src.sky, { filter: gl.LINEAR, format: "r" }) : null); gl.uniform1i(U("uSky"), 4);
     gl.uniform1i(U("uShade"), { none: 0, single: 1, soft: 2, sky: sky ? 3 : 2 }[style.shade ?? "none"]);

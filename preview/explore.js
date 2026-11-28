@@ -1,8 +1,8 @@
 // Zoomable region viewer: picks a tile-pyramid level from the zoom, fetches only the tiles in view, stitches them
-// into one 16-bit elevation texture and draws it with the same Detuned style as the gallery (stepped relief by
-// climate zone, linear bathymetry, no contours, no illumination).
+// into one 16-bit elevation texture and draws it in the same house style as the gallery (Terracotta in the light
+// theme, Detuned in the dark; the sky shade on land and sea floor, no contours).
 import { createRenderer } from "./relief.js";
-import { detunedStyle, regionBars } from "./palette.js";
+import { DEFAULT_STYLE, detunedStyle, houseStyle, regionBars, styleBars } from "./palette.js";
 import { equalEarthRing, ringPath } from "./geo.js";
 
 const ORDER = ["north_sea", "norwegian_sea", "barents_sea", "ne_europe", "atlantic", "world", "vestland"];
@@ -36,7 +36,7 @@ for (const id of ORDER) {
 }
 const params = new URLSearchParams(location.search);
 let cur = null;  // { reg, tiles, meta, zones, ext: [x0, y0, x1, y1] }
-let shading = params.get("shade") !== "off";  // the sky shade on land and sea floor (palette.js detunedStyle); ?shade=off for flat tints
+let shading = params.get("shade") !== "off";  // the sky shade on land and sea floor (palette.js houseStyle); ?shade=off for flat tints
 const override = params.get("exag") ? { exag: +params.get("exag"), k: +(params.get("k") ?? 0.8) } : null;
 const view = { cx: 0, cy: 0, mpp: 1 };  // centre in region metres; metres per CSS pixel
 const canvas = $("map"), ctx = canvas.getContext("2d");
@@ -123,7 +123,7 @@ async function render() {
   };
   const bw = Math.max(1, Math.round(((ix1 - ix0) / view.mpp) * dpr)), bh = Math.max(1, Math.round(((iy1 - iy0) / view.mpp) * dpr));
   buf.width = bw; buf.height = bh;
-  R.draw(buf, src, detunedStyle(theme, cur.reg.bathymetry, shading ? view.mpp / dpr : 0, override));
+  R.draw(buf, src, houseStyle(theme, cur.reg.bathymetry, shading ? view.mpp / dpr : 0, override));
   const ox = ((ix0 - vx0) / view.mpp) * dpr, oy = ((vy1 - iy1) / view.mpp) * dpr;
   ctx.save();
   if (cur.reg.id === "world") {
@@ -158,7 +158,8 @@ function info(z, Z, cz, n, loading = false) {
 }
 function legend() {
   if (!cur) return;
-  $("legend").innerHTML = regionBars(detunedStyle(theme, cur.reg.bathymetry), cur.meta.zones.share_of_land);
+  $("legend").innerHTML = theme === "dark" ? regionBars(detunedStyle(theme, cur.reg.bathymetry), cur.meta.zones.share_of_land)
+    : styleBars(DEFAULT_STYLE, cur.meta, cur.meta.zones.share_of_land);
 }
 
 // ---------------------------------------------------------------- open a region

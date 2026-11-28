@@ -741,7 +741,7 @@
     {
       "id": "atlantic",
       "name": "Atlantic Ocean (spreading ridges)",
-      "description": "The Atlantic from the Arctic to the Southern Ocean in a Lambert azimuthal equal-area view centred on 25 W, drawn on the ocean depth scale: the Mid-Atlantic Ridge, its flanks, fracture zones and the abyssal plains show as steady steps in colour from 2,000 to 6,000 m.",
+      "description": "The Atlantic from the Arctic to the Southern Ocean in a Lambert azimuthal equal-area view centred on 25 W: the Mid-Atlantic Ridge, its flanks and fracture zones stand above the abyssal plains, which lie in Terracotta's deepest class (below 4,500 m) and are drawn by the sky shade; the dark theme's ocean scale grades them in colour to 7,000 m.",
       "crs": {
         "code": "+proj=laea +lat_0=5 +lon_0=-25 +x_0=0 +y_0=0 +datum=WGS84 +units=m +no_defs",
         "name": "Relief Atlantic LAEA (25 W)",

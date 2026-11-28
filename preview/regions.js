@@ -109,10 +109,10 @@ function drawLegend() {
 // ---------------------------------------------------------------- the other styles by height, on one region
 // Each is a ground of its own (scripts/base_tint.py STYLES), the same in the light and the dark theme.
 const STYLE_NOTES = {
-  seabed: ["Land is one quiet tone and all the colour is at sea, most of it in the first 200 m of water. The shade is strongest on the sea floor.", "Maps whose data lie offshore: survey outlines, licences, wells."],
-  night: ["Dark water and charcoal land that lightens with height. The shade is coloured: slopes facing the light warm towards sand, slopes facing away sink towards black.", "Covers and title pages, and bright data on a dark ground."],
-  shell: ["A shelf in shell pink that deepens to plum, under land from sage to slate with snow above 1,900 m.", "Maps whose data are teal or grey, which a blue sea would swallow."],
-  air: ["Hazy lowland rising to cream heights, over a sea from mist to indigo. The shade is coloured: violet away from the light, pale yellow towards it.", "Maps where the terrain itself is the subject."],
+  seabed: ["Land is one quiet tone and all the colour is at sea, most of it in the first 200 m of water. The shade is strongest on the sea floor.", "Data that lie offshore. The atlases draw their seismic survey and live coverage sheets on it."],
+  night: ["Dark water and charcoal land that lightens with height. The shade is coloured: slopes facing the light warm towards sand, slopes facing away sink towards black.", "Covers and title pages. The atlases draw their cover on it."],
+  shell: ["A shelf in shell pink that deepens to plum, under land from sage to slate with snow above 1,900 m.", "Data in teal or grey, which a blue sea would swallow. The atlases draw their megasequence boundary maps on it."],
+  air: ["Hazy lowland rising to cream heights, over a sea from mist to indigo. The shade is coloured: violet away from the light, pale yellow towards it.", "Maps where the terrain itself is the subject. No atlas sheet uses it yet."],
 };
 const stylesEl = document.getElementById("styles"), areaSeg = document.getElementById("stylearea");
 let styleArea = "north_sea";

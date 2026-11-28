@@ -1,5 +1,7 @@
-// Shared palette code: class breaks, cross-blended hypsometric tints by climate zone, the Detuned style and
-// colour bars. Used by the region examples (regions.js) and the techniques page (demo.js).
+// Shared palette code: class breaks, cross-blended hypsometric tints by climate zone, the styles by height (Terracotta,
+// the default of the light theme, and the ones asked for by name), the Detuned style and colour bars. Used by the region
+// examples (regions.js), the zoom viewer (explore.js) and the techniques page (demo.js).
+import { stopColour } from "./relief.js";
 
 // Non-linear steps (metres). Sea is finest near the coast, where most of the sea-floor shape is; land is coarser.
 export const LB = [0, 50, 150, 300, 600, 1000, 1500, 2000];
@@ -40,7 +42,7 @@ export const DETUNED_OCEAN = {
 };
 // Styles by height (2026-11-28): Terracotta is the default base of the light theme, the others are asked for by name. Stops are [metres, colour]; a stepped
 // style gives a class the colour of its lower stop, a linear one runs between the stops in OKLab. Mirrors STYLES in scripts/base_tint.py (tests keep them
-// in step), which renders them; the examples on these pages still draw Detuned.
+// in step), which renders them. The gallery and the zoom viewer draw them through heightStyle below; the techniques page still draws its own.
 export const DEFAULT_STYLE = "terracotta";
 export const STYLES = {
   "terracotta": {"name": "Terracotta", "stepped": true, "land": [[0, "#b3bd74"], [60, "#cfd596"], [150, "#e6e2b8"], [300, "#f2dfc0"], [500, "#eec7a2"], [800, "#e0a380"], [1100, "#cd7f5e"], [1400, "#b55f43"], [1700, "#964734"], [2000, "#803b2d"], [2400, "#f7f3ee"]], "arid": [[0, "#f1d8b4"], [60, "#f3dcbc"], [150, "#f4dfc4"], [300, "#f2dfc0"], [500, "#eec7a2"], [800, "#e0a380"], [1100, "#cd7f5e"], [1400, "#b55f43"], [1700, "#964734"], [2000, "#803b2d"], [2400, "#f7f3ee"]], "sea": [[0, "#fcfbf7"], [40, "#f1f5f2"], [80, "#e2eeec"], [120, "#d0e4e5"], [200, "#b5d3da"], [350, "#8fbac8"], [600, "#6a9db3"], [1000, "#4a7f9b"], [1600, "#335f7e"], [2300, "#22445f"], [3200, "#18344c"], [4500, "#10263a"]], "shade": {"land": 1.25, "sea": 1.25}},
@@ -72,6 +74,24 @@ export function detunedStyle(theme, bathymetry = "shelf", mpp = 0, tune_ = null)
     stepped: false, seaStepped: false, contours: "none", coast: false, ice: false,  // linear land and sea since 2026-11-15
     ...(mpp > 0 ? { shade: "sky", shadeK: 0.35, seaShadeK: 0.9, exag: landExag(mpp), landExag: landExag(mpp), alt: 40 } : { shade: "none" }),
     ...(ocean && mpp > 0 ? oceanShade(mpp, tune_) : {}) };
+}
+
+// A style by height in the shape relief.js draws (`byStop`: the stops are metres, the same for shelf and ocean). Where the
+// style has an arid ramp the arid climate zone takes it and the other three share the land ramp. With a pixel scale the sky
+// shade is laid on as base_tint.py lays it on a finished ground: at the style's strength on land and at sea, in soft light or
+// towards the style's two tones, land and sea floor at the one house exaggeration.
+export function heightStyle(name = DEFAULT_STYLE, mpp = 0) {
+  const st = STYLES[name], two = (s) => (s.length > 1 ? s : [s[0], [s[0][0] + 1, s[0][1]]]), land = two(st.land), sea = two(st.sea);
+  return { name, byStop: true, land, zones: st.arid ? { temperate: land, boreal: land, tundra: land, arid: st.arid } : null, sea,
+    landStops: land.map((s) => s[0]), seaStops: sea.map((s) => s[0]), landMax: land.at(-1)[0], seaMax: sea.at(-1)[0],
+    stepped: st.stepped, seaStepped: st.stepped, contours: "none", coast: false, ice: false,
+    ...(mpp > 0 ? { shade: "sky", blend: st.shade.tint ? "tones" : "soft", tones: st.shade.tint, shadeK: st.shade.land, seaShadeK: st.shade.sea, exag: landExag(mpp), landExag: landExag(mpp), alt: 40 } : { shade: "none" }) };
+}
+
+// The style the gallery and the zoom viewer draw a region in: the default style by height in the light theme, Detuned in the
+// dark theme (base_tint.py makes the same choice for regional_base_{light,dark}.png).
+export function houseStyle(theme, bathymetry = "shelf", mpp = 0, tune_ = null) {
+  return theme === "dark" ? detunedStyle(theme, bathymetry, mpp, tune_) : heightStyle(DEFAULT_STYLE, mpp);
 }
 
 // The house exaggeration rule, with the metres each screen pixel covers as the cell: 2 x, growing beyond 1 km per pixel
@@ -126,4 +146,24 @@ export function regionBars(st, share) {
   return `<div class="cbs"><span class="cb-kind">Relief: linear by climate zone, m · Bathymetry: linear, m</span><div class="cbg">` +
     present.map((k) => strip(names[k], st.zones[k], st.landMax, st.landStops, false)).join("") + axis(st.landMax, st.landStops, false, [0, 500, 1000, 1500]) +
     strip("Depth", st.sea, st.seaMax, st.seaStops, false) + axis(st.seaMax, st.seaStops, false, st.seaTicks ?? [0, 250, 500, 1000]) + "</div></div>";
+}
+
+// Legend for a style by height: every class or interval between stops has the same width, so the fine shallow classes stay
+// readable, and each is labelled at its lower stop. `range` ({zmin, zmax} of a frame, metres) drops the stops the frame does
+// not reach, as the manifest's keys do (base_tint.py style_key); `share` is the frame's share of land by climate zone.
+export function styleBars(name, range = null, share = null) {
+  const st = STYLES[name], cut = (stops, top) => (range ? stops.filter((s, i) => i === 0 || s[0] <= top) : stops);
+  const bar = (label, stops) => {
+    const n = st.stepped ? stops.length : stops.length - 1, cols = stops.map((s) => s[1]);
+    if (n < 1) return `<span class="cb-l">${label}</span><div class="cb-lin" style="background:${cols[0]}"></div><span></span><div class="cb-labs" style="--n:1"><span>one tone</span><span></span></div>`;
+    const css = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
+    const body = st.stepped
+      ? `<div class="cb-steps" style="--n:${n}">${stops.map((s, i) => `<span class="cb-band" style="background:${s[1]}" title="${fmtM(s[0])}${i + 1 < stops.length ? `–${fmtM(stops[i + 1][0])}` : "+"} m"></span>`).join("")}</div>`
+      : `<div class="cb-lin" style="background:linear-gradient(90deg,${Array.from({ length: 48 }, (_, i) => `${css(stopColour(cols, i / 47, false))} ${((i / 47) * 100).toFixed(1)}%`).join(",")})"></div>`;
+    const labs = stops.map((s, i) => `<span${!st.stepped && i === n ? ' style="justify-self:end;transform:none"' : ""}>${fmtM(s[0])}${i === stops.length - 1 ? "+" : ""}</span>`).join("") + (st.stepped ? "<span></span>" : "");
+    return `<span class="cb-l">${label}</span>${body}<span></span><div class="cb-labs" style="--n:${n}">${labs}</div>`;
+  };
+  const arid = st.arid && (!share || share.arid > 0.005);
+  return `<div class="cbs"><span class="cb-kind">${st.name}: ${st.stepped ? "classes" : "linear between the stops"}, m</span><div class="cbg">` +
+    bar("Height", cut(st.land, range ? range.zmax : 0)) + (arid ? bar("Arid", cut(st.arid, range ? range.zmax : 0)) : "") + bar("Depth", cut(st.sea, range ? -range.zmin : 0)) + "</div></div>";
 }

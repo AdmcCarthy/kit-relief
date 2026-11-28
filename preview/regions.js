@@ -1,7 +1,8 @@
-// Region examples: every region drawn in one fixed style (Detuned: linear relief by climate zone, linear
-// bathymetry, the sky shade on land and sea floor, no contours) from its 16-bit elevation WebP, plus the data plan per region.
+// Region examples: every region drawn in the house style (Terracotta in the light theme: classes of height and depth;
+// Detuned in the dark theme: linear relief by climate zone, linear bathymetry; the sky shade on land and sea floor, no
+// contours) from its 16-bit elevation WebP, the other styles by height on one region, plus the data plan per region.
 import { createRenderer, loadImage } from "./relief.js";
-import { detunedStyle, regionBars } from "./palette.js";
+import { DEFAULT_STYLE, STYLES, detunedStyle, heightStyle, houseStyle, regionBars, styleBars } from "./palette.js";
 import { equalEarthRing, ringPath } from "./geo.js";
 
 const ORDER = ["north_sea", "norwegian_sea", "barents_sea", "ne_europe", "atlantic", "world", "vestland"];
@@ -74,30 +75,77 @@ function equalEarthOutline(bounds, W, H) {
   return ringPath(equalEarthRing(), (x, y) => [((x - x0) / (x1 - x0)) * W, ((y1 - y) / (y1 - y0)) * H]);
 }
 
+// The key of the house style: Terracotta's classes within the frame's range in the light theme, Detuned's gradients in the dark.
+const houseBars = (bathymetry, range, share) => (theme === "dark" ? regionBars(detunedStyle(theme, bathymetry), share) : styleBars(DEFAULT_STYLE, range, share));
 function drawBars(c) {
-  if (c.meta) c.bars.innerHTML = regionBars(detunedStyle(theme, c.reg.bathymetry), c.meta.zones.share_of_land);
+  if (c.meta) c.bars.innerHTML = houseBars(c.reg.bathymetry, c.meta, c.meta.zones.share_of_land);
+}
+
+// Region `c` on `canvas` in the style `styleOf` returns for the metres one canvas pixel covers.
+function paint(canvas, c, styleOf) {
+  const W = Math.round((canvas.clientWidth || 600) * dpr), H = Math.round(W * (c.meta.size[1] / c.meta.size[0]));
+  const st = styleOf((c.meta.bounds[2] - c.meta.bounds[0]) / W);
+  canvas.width = W; canvas.height = H;
+  if (c.reg.id === "world") {
+    const tmp = document.createElement("canvas"); tmp.width = W; tmp.height = H;
+    R.draw(tmp, c.src, st);
+    const ctx = canvas.getContext("2d"), outline = equalEarthOutline(c.meta.bounds, W, H);
+    ctx.save(); ctx.clip(outline); ctx.drawImage(tmp, 0, 0); ctx.restore();
+    ctx.strokeStyle = theme === "dark" ? "#2c3a45" : "#ccd6dd"; ctx.lineWidth = dpr; ctx.stroke(outline);
+  } else {
+    R.draw(canvas, c.src, st);
+  }
 }
 
 function drawCard(c) {
   if (!c.src || !R) return;
-  const st = detunedStyle(theme, c.reg.bathymetry, (c.meta.bounds[2] - c.meta.bounds[0]) / Math.round((c.canvas.clientWidth || 600) * dpr)), aspect = c.meta.size[1] / c.meta.size[0];
-  const W = Math.round((c.canvas.clientWidth || 600) * dpr), H = Math.round(W * aspect);
-  c.canvas.width = W; c.canvas.height = H;
-  if (c.reg.id === "world") {
-    const tmp = document.createElement("canvas"); tmp.width = W; tmp.height = H;
-    R.draw(tmp, c.src, st);
-    const ctx = c.canvas.getContext("2d"), outline = equalEarthOutline(c.meta.bounds, W, H);
-    ctx.save(); ctx.clip(outline); ctx.drawImage(tmp, 0, 0); ctx.restore();
-    ctx.strokeStyle = theme === "dark" ? "#2c3a45" : "#ccd6dd"; ctx.lineWidth = dpr; ctx.stroke(outline);
-  } else {
-    R.draw(c.canvas, c.src, st);
-  }
+  paint(c.canvas, c, (mpp) => houseStyle(theme, c.reg.bathymetry, mpp));
 }
 
 function drawLegend() {
-  const st = detunedStyle(theme);
-  document.getElementById("legend").innerHTML = regionBars(st, { arid: 0 });
+  document.getElementById("legend").innerHTML = houseBars("shelf", null, theme === "dark" ? { arid: 0 } : null);
 }
+
+// ---------------------------------------------------------------- the other styles by height, on one region
+// Each is a ground of its own (scripts/base_tint.py STYLES), the same in the light and the dark theme.
+const STYLE_NOTES = {
+  seabed: ["Land is one quiet tone and all the colour is at sea, most of it in the first 200 m of water. The shade is strongest on the sea floor.", "Maps whose data lie offshore: survey outlines, licences, wells."],
+  night: ["Dark water and charcoal land that lightens with height. The shade is coloured: slopes facing the light warm towards sand, slopes facing away sink towards black.", "Covers and title pages, and bright data on a dark ground."],
+  shell: ["A shelf in shell pink that deepens to plum, under land from sage to slate with snow above 1,900 m.", "Maps whose data are teal or grey, which a blue sea would swallow."],
+  air: ["Hazy lowland rising to cream heights, over a sea from mist to indigo. The shade is coloured: violet away from the light, pale yellow towards it.", "Maps where the terrain itself is the subject."],
+};
+const stylesEl = document.getElementById("styles"), areaSeg = document.getElementById("stylearea");
+let styleArea = "north_sea";
+let stylesWanted = false;  // set when the section nears the viewport: it is drawn, and its region's texture fetched, from then on, as a card is
+const styleCards = Object.keys(STYLES).filter((k) => k !== DEFAULT_STYLE).map((k) => {
+  const el = document.createElement("article"), [text, best] = STYLE_NOTES[k] ?? ["", ""];
+  el.className = "card";
+  el.innerHTML = `<canvas aria-label="${esc(STYLES[k].name)}"></canvas>
+    <div class="txt"><h3>${esc(STYLES[k].name)}</h3><p>${esc(text)}</p>
+    <div class="tags"><span class="tag">${k}</span><span class="tag">${STYLES[k].stepped ? "classes" : "linear"}</span><span class="tag">${STYLES[k].shade.tint ? "coloured shade" : "soft-light shade"}</span></div>
+    <div class="bars"></div>${best ? `<p><b>Best for:</b> ${esc(best)}</p>` : ""}</div>`;
+  stylesEl.append(el);
+  return { k, el, canvas: el.querySelector("canvas"), bars: el.querySelector(".bars") };
+});
+const styleRegion = () => cards.find((c) => c.reg.id === styleArea && c.texture) || cards.find((c) => c.texture);
+function drawStyles() {
+  const c = styleRegion();
+  if (!c) return;
+  areaSeg.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === c.reg.id)));
+  styleCards.forEach((s) => {
+    s.canvas.style.aspectRatio = `${c.meta.size[0]} / ${c.meta.size[1]}`;
+    s.bars.innerHTML = styleBars(s.k, c.meta, c.meta.zones.share_of_land);
+    s.drawn = !!(c.src && R && stylesWanted);
+    if (s.drawn) paint(s.canvas, c, (mpp) => heightStyle(s.k, mpp));
+  });
+}
+function showStyles() {
+  const c = styleRegion();
+  if (!c || !stylesWanted) return;
+  drawStyles();
+  if (!c.src) { showCard(c); c.job.then(drawStyles); }
+}
+areaSeg.addEventListener("click", (e) => { if (e.target.dataset.v) { styleArea = e.target.dataset.v; showStyles(); } });
 
 // ---------------------------------------------------------------- what each region is made of
 function drawPlan() {
@@ -118,16 +166,15 @@ function drawCredits() {
   document.getElementById("credits").innerHTML = "Sources: " + [...set].map(esc).join("; ") + ". Not for navigation. Code: MIT.";
 }
 
-function drawAll() { cards.forEach((c) => { drawBars(c); if (c.src) drawCard(c); }); drawLegend(); }
+function drawAll() { cards.forEach((c) => { drawBars(c); if (c.src) drawCard(c); }); drawLegend(); drawStyles(); }
 
 // A card's texture is fetched and drawn when it nears the viewport (a full gallery drawn at once cost minutes and gigabytes in a
 // software-GL browser, and 10 MB of downloads for cards nobody scrolled to).
 const byEl = new Map(cards.map((c) => [c.el, c]));
 const pending = new Set();
 function showCard(c) {
-  if (!c.texture || c.src || c.loading) return;
-  c.loading = true;
-  const job = c.texture().then((src) => { c.src = src; drawCard(c); }).catch(() => c.el.classList.add("missing")).finally(() => pending.delete(job));
+  if (!c.texture || c.job) return;
+  const job = c.job = c.texture().then((src) => { c.src = src; drawCard(c); }).catch(() => c.el.classList.add("missing")).finally(() => pending.delete(job));
   pending.add(job);
 }
 const lazy = "IntersectionObserver" in window
@@ -137,8 +184,12 @@ let timer;
 addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(drawAll, 200); });
 
 await Promise.all(cards.map(loadCard));
+areaSeg.innerHTML = cards.filter((c) => c.texture).map((c) => `<button data-v="${esc(c.reg.id)}">${esc(c.reg.name.split(" (")[0])}</button>`).join("");
 drawAll(); drawPlan(); drawCredits();
 cards.forEach((c) => { if (!c.texture) return; if (lazy) lazy.observe(c.el); else showCard(c); });
+if (lazy) new IntersectionObserver((entries, o) => { if (entries.some((e) => e.isIntersecting)) { o.disconnect(); stylesWanted = true; showStyles(); } }, { rootMargin: "600px 0px" }).observe(stylesEl);
+else { stylesWanted = true; showStyles(); }
 await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));  // let the observer report the cards already in view
 await Promise.all([...pending]);
-window.__relief = { ready: true, drawn: () => cards.filter((c) => c.src).length, total: cards.length, loading: () => pending.size };
+window.__relief = { ready: true, drawn: () => cards.filter((c) => c.src).length, total: cards.length, loading: () => pending.size,
+  styles: () => styleCards.filter((s) => s.drawn).length, styleArea: () => styleRegion()?.reg.id };

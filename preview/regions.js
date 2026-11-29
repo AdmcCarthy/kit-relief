@@ -1,8 +1,7 @@
-// Region examples: every region drawn in the house style (Terracotta in the light theme: classes of height and depth;
-// Detuned in the dark theme: linear relief by climate zone, linear bathymetry; the sky shade on land and sea floor, no
-// contours) from its 16-bit elevation WebP, the other styles by height on one region, plus the data plan per region.
+// Region examples: every region drawn in the house style (Terracotta, classes of height and depth under the sky shade, no
+// contours, in either theme) from its 16-bit elevation WebP, the other styles by height on one region, plus the data plan per region.
 import { createRenderer, loadImage } from "./relief.js";
-import { DEFAULT_STYLE, STYLES, detunedStyle, heightStyle, houseStyle, regionBars, styleBars } from "./palette.js";
+import { DEFAULT_STYLE, STYLES, heightStyle, houseStyle, styleBars } from "./palette.js";
 import { equalEarthRing, ringPath } from "./geo.js";
 
 const ORDER = ["north_sea", "norwegian_sea", "barents_sea", "ne_europe", "atlantic", "world", "vestland"];
@@ -75,8 +74,8 @@ function equalEarthOutline(bounds, W, H) {
   return ringPath(equalEarthRing(), (x, y) => [((x - x0) / (x1 - x0)) * W, ((y1 - y) / (y1 - y0)) * H]);
 }
 
-// The key of the house style: Terracotta's classes within the frame's range in the light theme, Detuned's gradients in the dark.
-const houseBars = (bathymetry, range, share) => (theme === "dark" ? regionBars(detunedStyle(theme, bathymetry), share) : styleBars(DEFAULT_STYLE, range, share));
+// The key of the house style: Terracotta's classes within the frame's range.
+const houseBars = (bathymetry, range, share) => styleBars(DEFAULT_STYLE, range, share);
 function drawBars(c) {
   if (c.meta) c.bars.innerHTML = houseBars(c.reg.bathymetry, c.meta, c.meta.zones.share_of_land);
 }
@@ -103,7 +102,7 @@ function drawCard(c) {
 }
 
 function drawLegend() {
-  document.getElementById("legend").innerHTML = houseBars("shelf", null, theme === "dark" ? { arid: 0 } : null);
+  document.getElementById("legend").innerHTML = houseBars("shelf", null, null);
 }
 
 // ---------------------------------------------------------------- the other styles by height, on one region

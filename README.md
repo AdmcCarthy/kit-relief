@@ -42,9 +42,9 @@ uv run python scripts/render_region.py north_sea            # single-texture pag
 uv run python scripts/build_tiles.py north_sea              # tile pyramid for the zoom page (data/out/<region>/tiles/)
 ```
 
-The example pages draw every region in the house style (Terracotta in the light theme since 28 November 2026: classes
-of height and of water depth; the gallery shows the four other styles by name). The dark theme keeps Detuned: linear
-relief by climate zone, linear bathymetry. Both carry the sky shade on land and sea floor, and no contours.
+The example pages draw every region in the house style, Terracotta since 28 November 2026, in the light and the dark
+theme alike: classes of height and of water depth under the sky shade on land and sea floor, and no contours. The gallery
+shows the four other styles by name, and the techniques page opens on Terracotta before its case studies.
 
 Regions (large areas, fetched coarser, no whole datasets):
 

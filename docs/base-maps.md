@@ -29,10 +29,10 @@ cream heights, a violet and yellow shade). For each region it writes:
   the frame's range and the shade.
 
 A consumer that copied the Detuned stops for its keys shows the wrong key over the new light base until it reads the
-stops from the manifest. Relief's gallery and zoom viewer draw Terracotta in the light theme and Detuned in the dark
-(`houseStyle` in `preview/palette.js`), and the gallery shows the other four styles on a region of the reader's choice; the
-shader lays the shade on as `base_tint.py` does, so a card matches the finished ground. The techniques page and the fine base
-(`scripts/fine_base.py`) still draw Detuned.
+stops from the manifest. Relief's gallery and zoom viewer draw Terracotta in both themes
+(`houseStyle` in `preview/palette.js`), the techniques page opens on it, and the gallery shows the other four styles on a
+region of the reader's choice; the shader lays the shade on as `base_tint.py` does, so a card matches the finished ground.
+The fine base (`scripts/fine_base.py`) and the consumers' dark base (`regional_base_dark.png`) still draw Detuned.
 
 ## The rule for Detuned
 

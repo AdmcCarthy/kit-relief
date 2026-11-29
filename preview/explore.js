@@ -1,8 +1,8 @@
 // Zoomable region viewer: picks a tile-pyramid level from the zoom, fetches only the tiles in view, stitches them
-// into one 16-bit elevation texture and draws it in the same house style as the gallery (Terracotta in the light
-// theme, Detuned in the dark; the sky shade on land and sea floor, no contours).
+// into one 16-bit elevation texture and draws it in the same house style as the gallery (Terracotta in either theme;
+// the sky shade on land and sea floor, no contours).
 import { createRenderer } from "./relief.js";
-import { DEFAULT_STYLE, detunedStyle, houseStyle, regionBars, styleBars } from "./palette.js";
+import { DEFAULT_STYLE, houseStyle, styleBars } from "./palette.js";
 import { equalEarthRing, ringPath } from "./geo.js";
 
 const ORDER = ["north_sea", "norwegian_sea", "barents_sea", "ne_europe", "atlantic", "world", "vestland"];
@@ -158,8 +158,7 @@ function info(z, Z, cz, n, loading = false) {
 }
 function legend() {
   if (!cur) return;
-  $("legend").innerHTML = theme === "dark" ? regionBars(detunedStyle(theme, cur.reg.bathymetry), cur.meta.zones.share_of_land)
-    : styleBars(DEFAULT_STYLE, cur.meta, cur.meta.zones.share_of_land);
+  $("legend").innerHTML = styleBars(DEFAULT_STYLE, cur.meta, cur.meta.zones.share_of_land);
 }
 
 // ---------------------------------------------------------------- open a region

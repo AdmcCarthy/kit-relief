@@ -40,9 +40,9 @@ export const DETUNED_OCEAN = {
   light: ["#e2f4f9", "#bfe2ed", "#83bddc", "#5c9acd", "#4579ba", "#355a9f", "#2a3e80", "#1e2763", "#131546"],
   dark: ["#71b7c8", "#56a5bd", "#2c83aa", "#1d679c", "#154b8a", "#113375", "#101e5c", "#0a0b42", "#040027"],
 };
-// Styles by height (2026-11-28): Terracotta is the default base of the light theme, the others are asked for by name. Stops are [metres, colour]; a stepped
+// Styles by height (2026-11-28): Terracotta is the default base, the others are asked for by name. Stops are [metres, colour]; a stepped
 // style gives a class the colour of its lower stop, a linear one runs between the stops in OKLab. Mirrors STYLES in scripts/base_tint.py (tests keep them
-// in step), which renders them. The gallery and the zoom viewer draw them through heightStyle below; the techniques page still draws its own.
+// in step), which renders them. The gallery, the zoom viewer and the techniques page's first case draw them through heightStyle below.
 export const DEFAULT_STYLE = "terracotta";
 export const STYLES = {
   "terracotta": {"name": "Terracotta", "stepped": true, "land": [[0, "#b3bd74"], [60, "#cfd596"], [150, "#e6e2b8"], [300, "#f2dfc0"], [500, "#eec7a2"], [800, "#e0a380"], [1100, "#cd7f5e"], [1400, "#b55f43"], [1700, "#964734"], [2000, "#803b2d"], [2400, "#f7f3ee"]], "arid": [[0, "#f1d8b4"], [60, "#f3dcbc"], [150, "#f4dfc4"], [300, "#f2dfc0"], [500, "#eec7a2"], [800, "#e0a380"], [1100, "#cd7f5e"], [1400, "#b55f43"], [1700, "#964734"], [2000, "#803b2d"], [2400, "#f7f3ee"]], "sea": [[0, "#fcfbf7"], [40, "#f1f5f2"], [80, "#e2eeec"], [120, "#d0e4e5"], [200, "#b5d3da"], [350, "#8fbac8"], [600, "#6a9db3"], [1000, "#4a7f9b"], [1600, "#335f7e"], [2300, "#22445f"], [3200, "#18344c"], [4500, "#10263a"]], "shade": {"land": 1.25, "sea": 1.25}},
@@ -88,10 +88,10 @@ export function heightStyle(name = DEFAULT_STYLE, mpp = 0) {
     ...(mpp > 0 ? { shade: "sky", blend: st.shade.tint ? "tones" : "soft", tones: st.shade.tint, shadeK: st.shade.land, seaShadeK: st.shade.sea, exag: landExag(mpp), landExag: landExag(mpp), alt: 40 } : { shade: "none" }) };
 }
 
-// The style the gallery and the zoom viewer draw a region in: the default style by height in the light theme, Detuned in the
-// dark theme (base_tint.py makes the same choice for regional_base_{light,dark}.png).
+// The style the gallery and the zoom viewer draw a region in: the default style by height, in either theme (a map keeps its
+// colours when the page goes dark). Detuned stays available as detunedStyle.
 export function houseStyle(theme, bathymetry = "shelf", mpp = 0, tune_ = null) {
-  return theme === "dark" ? detunedStyle(theme, bathymetry, mpp, tune_) : heightStyle(DEFAULT_STYLE, mpp);
+  return heightStyle(DEFAULT_STYLE, mpp);
 }
 
 // The house exaggeration rule, with the metres each screen pixel covers as the cell: 2 x, growing beyond 1 km per pixel

@@ -1,7 +1,7 @@
 // Relief techniques page: case studies, sea-floor resolution comparison and a playground,
 // all drawn by one WebGL renderer from one elevation texture.
 import { createRenderer, loadImage } from "./relief.js";
-import { LB, SB, LMAX, SMAX, at, ZPAL, DETUNED_SEA, ZK, tune, rampAt, fmtM, strip, axis } from "./palette.js";
+import { LB, SB, LMAX, SMAX, at, ZPAL, DETUNED_SEA, ZK, tune, rampAt, fmtM, strip, axis, DEFAULT_STYLE, heightStyle, styleBars } from "./palette.js";
 
 const BASE = "data/vestland/demo/";
 const meta = await fetch(BASE + "meta.json").then((r) => r.json());
@@ -69,6 +69,9 @@ const main = { key: "main", elev, ice, zones: zonesImg, sky: skyImg, size: meta.
 
 // ---------------------------------------------------------------- case studies
 const CASES = [
+  { id: "terracotta", title: "Terracotta, the house style", text: "Classes of height that change hue, olive lowland through cream and salmon to terracotta with snow above 2,400 m, over classes of water depth from paper white to petrol, under the sky shade in soft light. The default since 28 November 2026.",
+    tags: ["classes", "terracotta", "sky shade"], best: "Every map that has not asked for another style: the default base of Relief and the atlases.",
+    s: (mpp) => heightStyle(DEFAULT_STYLE, mpp), key: () => styleBars(DEFAULT_STYLE, meta, meta.zones.share_of_land) },
   { id: "context", title: "Quiet context for data", text: "The climate-aware tints, muted and lifted, with the sky shade at low strength: land stays legible while wells and fields, in story colours, carry the meaning.",
     tags: ["linear", "muted tints", "sky shade", "overlay"], best: "Maps whose job is the data on top: SubScout's default base.",
     s: () => style("context", { shade: "sky", ice: true }), overlay: true },
@@ -137,8 +140,8 @@ function drawOverlay(cv) {
   ctx.restore();
 }
 function drawCases() {
-  CASES.forEach((c) => { const st = c.s(); sizeTo(c.canvas, meta.size[1] / meta.size[0]); R.draw(c.canvas, main, st); if (c.overlay) drawOverlay(c.canvas);
-    c.bars.innerHTML = colourBars(st); });
+  CASES.forEach((c) => { sizeTo(c.canvas, meta.size[1] / meta.size[0]); const st = c.s((x1 - x0) / c.canvas.width); R.draw(c.canvas, main, st); if (c.overlay) drawOverlay(c.canvas);
+    c.bars.innerHTML = c.key ? c.key() : colourBars(st); });
 }
 
 // ---------------------------------------------------------------- sea-floor comparison (loaded when near view)

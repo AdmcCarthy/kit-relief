@@ -23,7 +23,7 @@ uv run python scripts/fetch.py vestland   # -> data/raw/vestland (~70 MB; not co
 uv run python scripts/build.py vestland   # -> data/out/vestland: <lod>.geojson, <lod>_hillshade.png, manifest.json
 uv run python scripts/fetch_kartverket_sea.py vestland && uv run python scripts/fetch_glaciers.py vestland
 uv run python scripts/render_demo.py vestland  # -> data/out/vestland/demo: 16-bit elevation WebP, glacier mask, comparisons
-uv run pytest
+uv run python -m pytest
 ```
 
 Built data (tiles, textures) is not in git: it is a release asset, see [docs/data-releases.md](docs/data-releases.md):

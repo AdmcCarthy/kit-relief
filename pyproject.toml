@@ -20,6 +20,10 @@ dependencies = [
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [tool.uv]
+# Managed computers (kit-overlook-operations-center docs/MANAGED_COMPUTER.md): copy from the cache, trust the Windows certificate store, uv-managed Python.
+link-mode = "copy"
+system-certs = true
+python-preference = "managed"
 package = false
 
 [tool.pytest.ini_options]

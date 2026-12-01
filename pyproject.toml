@@ -14,6 +14,7 @@ dependencies = [
     "pillow>=13.0.0",
     "pandas>=3.1.1",
     "netcdf4>=1.7.5.1.post1",
+    "kit-petrel-common",
 ]
 
 [dependency-groups]
@@ -25,6 +26,9 @@ link-mode = "copy"
 system-certs = true
 python-preference = "managed"
 package = false
+
+[tool.uv.sources]
+kit-petrel-common = { path = "../kit-petrel-common" }
 
 [tool.pytest.ini_options]
 pythonpath = ["scripts"]

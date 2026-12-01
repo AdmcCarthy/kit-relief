@@ -1,31 +1,39 @@
 # Petrel surfaces
 
-Smoothed elevation and bathymetry grids for Petrel, cut from a frame's merged grid by `scripts/petrel_surfaces.py`. The surface is Relief's own generalisation by scale: the merged grid is averaged to the level's cell, then Gaussian-smoothed by that level's sigma in cells (regional 2,000 m and 1.0; detail 800 m and 0.8). Nothing else resamples the terrain.
+Smoothed elevation and bathymetry grids for Petrel, cut from a frame's merged grid by `scripts/petrel_surfaces.py`. Surfaces only: no images or previews. The colour bars are separate tables (see Colour bars). The surface is Relief's own generalisation by scale: the merged grid is averaged to the level's cell, then Gaussian-smoothed by that level's sigma in cells (regional 2,000 m and 1.0; detail 800 m and 0.8).
 
 ```
 uv run python scripts/petrel_surfaces.py ne_europe [--lods regional,detail] [--force] [--dry-run]
 ```
 
-Output is `data/out/ne_europe/petrel/` (not committed). A second run on the same inputs, settings and code stops with "unchanged".
+Output is one folder per topic under the Petrel root (`config/local_paths.toml`): `relief_surfaces`, `bathymetry_surfaces`, `topography_surfaces`, and `colour_tables`. Each folder is registered with `kit_petrel_common`, so a second run on the same inputs, settings and code stops with "unchanged", and `--force` rebuilds it.
 
+## CRS
+
+The Petrel project CRS is ED50 / UTM zone 31N (EPSG:23031). Relief works in ETRS89 / UTM zone 31N (EPSG:25831), the house canonical CRS, and the surface is resampled onto a 23031 grid of the same cell size at the edge. Each 23031 node is moved to 25831 with the same ED50 operation as `kit-surfaces/scripts/crs.py` (ED50 to WGS 84 then WGS 84 to ETRS89, 2 m accuracy in the Volve area, which needs the installed grids). The run fails rather than fall back to a coarser operation. Do not use pyproj's default reverse 25831 to 23031 transform here: it is not the operation this run uses.
 ## Products
 
-| Product | Content |
+| Variant | Content |
 |---|---|
-| `*_full_*` | every cell: land heights and sea-floor depths |
-| `*_norway_*` | sea floor everywhere; land only in Norway, with a one-cell margin; land of every other country is null |
-| `*_koppen.*` | Köppen-Geiger class code (1 to 30) on land, null at sea; regional level only |
+| `land_and_sea` | every cell: land heights and sea-floor depths |
+| `norway_land_and_sea` | sea floor everywhere; land only in Norway, with a one-cell margin; land of every other country is null |
+| `bathymetry` | sea floor only (depths below zero); land is null |
+| `topography` | land only (heights zero and above); sea is null |
 
-Each surface comes as `.irap` (Irap classic ASCII, Z positive down, 9999900 undefined; Petrel imports it as a surface), `.tif` (float32, elevation with sea negative, nodata NaN) and a `_preview.png`. Grid nodes sit at cell centres; the CRS is EPSG:3035 (ETRS89 / LAEA Europe), so the Petrel project needs that CRS or a transform. With `--crs EPSG:25831` the same products are written in ETRS89 / UTM zone 31N, named `ne_europe_utm31_*`: the merged grid is warped once by averaging and smoothed there, not smoothed and warped again. The frame is a rotated rectangle in UTM, because the east of it lies 24° from the zone's central meridian; cells outside the source are null (18 % of the grid), and distances and areas east of about 9 E are distorted. Heights at test points match the 3035 surface to within 1 m. The Irap value order was checked against xtgeo 4.28 and the GeoTIFFs; no Petrel session has read the files yet.
+`bathymetry` and `topography` split the `land_and_sea` surface at sea level, so together they match it cell for cell.
+
+Names follow `000_NE_Europe_<variant>_<level>_<cell>m_ED50_UTM31N_ADMC`, for example `000_NE_Europe_bathymetry_regional_2000m_ED50_UTM31N_ADMC`. The 000 is the present-day age prefix (`kit_petrel_common.naming`); the name has no hyphen, no `zdown` or `up`, and ends with `_ADMC`. The CRS token is `ED50_UTM31N` because the name validator allows only letters, digits and underscores.
+
+Each variant comes as an `.irap` (Irap classic ASCII, Z positive down, 9999900 undefined).
+
+Grid nodes sit at cell centres. `ATTRIBUTION_ADMC.txt` holds the source credits and is written alongside the surfaces. The Irap value order was checked against xtgeo 4.28. No Petrel session has read the files yet.
 
 ## Colour bars
 
-- `colourbar_elevation.{svg,png}` and the colour tables `colourbar_elevation_stops.csv` and `colourbar_elevation_256.csv`: one bar, sea floor on the shelf ramp to 1,300 m (deeper is the same colour), land on the temperate ramp to 2,000 m.
-- `colourbar_elevation_by_climate.{svg,png}` and `colourbar_land_by_climate_zone.csv`: the sea bar and one land bar per climate zone. The base maps blend these by zone, so height and zone together decide a land colour and no single bar can show both.
-- `colourbar_koppen.{svg,png}` and `koppen_legend.csv`: the classes present, for the `koppen` surface. Hues are indicative.
+`scripts/petrel_colour_bars.py` writes one Petrel `.alut` per palette and variant to the `colour_tables` folder, plus `colour_index_ADMC.csv`. The palettes are the styles in `scripts/base_tint.py` (Terracotta, Sea floor first, Night chart, Shell and slate, Mountain air), coloured by the same function that draws the terrain. Variants: `topography`, `bathymetry`, `topography_and_bathymetry`, and `terracotta_topography_arid`. The colour tables are not tied to a region.
 
-A Petrel surface takes one colour table. Climate is therefore carried as its own surface (`koppen`) with its own table, beside the elevation surface, rather than inside one bar.
+Each `.alut` is 256 plain `R,G,B,A` rows (alpha 255), the layout of the owner's working `.alut` tables. Row 1 is the lowest Petrel value and row 256 the highest. Petrel stretches the rows over the colour bar range, which the index gives for each file (`petrel_value_min` to `petrel_value_max`). The Petrel value is `-z_m` (height above sea level, or depth, as Relief draws it), to match the Irap surfaces. Stepped palettes (Terracotta) show as steps, with each step about 9 m wide on a 2,400 m bar. Linear palettes show as gradients. Land bars run to at least 2,000 m.
 
 ## Limits
 
-Vertical datums differ: Copernicus heights are on EGM2008 and EMODnet depths on chart datum, so the step at the coast is not unified. Smoothing closes narrow fjords and raises their floors; use the 800 m level where that matters. The `ne_europe` frame stops at 62 N, the Sodir North Sea boundary, so Norway is cut there. Confidence: Derived.
+Vertical datums differ: Copernicus heights are on EGM2008 and EMODnet depths on chart datum, so the step at the coast is not unified. Smoothing closes narrow fjords and raises their floors; use the detail level where that matters. The `ne_europe` frame stops at 62 N, the Sodir North Sea boundary, so Norway is cut there. About 18 % of the 23031 grid is null: it lies outside the source rotated frame. Confidence: Derived.

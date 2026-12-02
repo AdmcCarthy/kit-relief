@@ -125,3 +125,18 @@ def test_med_west_holds_the_canyons_and_the_gulf_of_lion_shelf_edge():
     """The analogue study measures the Var canyon, the Rhone channel and the Gulf of Lion shelf edge: all must sit 20 km inside."""
     pts = COVERAGE["med_west"]["points"]
     assert pts["total"] >= 8 and pts["inside"] == pts["total"]
+
+
+def test_petrel_export_frames_are_pinned_on_ed50_and_nested():
+    """docs/plan-petrel-frames.md, signed off 2026-12-01: ED50 north-up rectangles, extents exact, frame A wholly inside frame B."""
+    assert [rid for rid, r in REGIONS.items() if r.get("role") == "export"] == ["petrel_nw_europe", "petrel_nw_europe_barents"]
+    a, b = REGIONS["petrel_nw_europe"], REGIONS["petrel_nw_europe_barents"]
+    assert (a["crs"]["code"], a["extent"]) == ("EPSG:23031", [-530000, 5150000, 1400000, 7000000])
+    assert (b["crs"]["code"], b["extent"]) == ("EPSG:23033", [-1490000, 5060000, 2130000, 9230000])
+    assert "+towgs84=" in a["crs"]["proj4"] and "+towgs84=" in b["crs"]["proj4"]
+    to_b = Transformer.from_crs(a["crs"]["code"], b["crs"]["code"], always_xy=True)
+    x0, y0, x1, y1 = a["extent"]
+    edge = [(x0 + (x1 - x0) * t, y) for t in (i / 50 for i in range(51)) for y in (y0, y1)] + \
+           [(x, y0 + (y1 - y0) * t) for t in (i / 50 for i in range(51)) for x in (x0, x1)]
+    bx0, by0, bx1, by1 = b["extent"]
+    assert all(bx0 < u < bx1 and by0 < v < by1 for u, v in (to_b.transform(*p) for p in edge))

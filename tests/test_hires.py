@@ -60,6 +60,8 @@ def test_web_cells_respect_the_texture_and_size_budget(rid):
     spec = PLAN["regions"][rid]["web_cell_m"]
     x0, y0, x1, y1 = REGIONS[rid]["extent"]
     assert spec["hires"] <= spec["now"]
+    if REGIONS[rid].get("role") == "export":  # Petrel grids, never a page texture (docs/plan-petrel-frames.md)
+        return
     for cell in spec.values():
         w, h = math.ceil((x1 - x0) / cell), math.ceil((y1 - y0) / cell)
         assert max(w, h) <= PLAN["limits"]["texture_px"], f"{rid} at {cell} m is {max(w, h)} px"
@@ -234,3 +236,16 @@ def test_first_layer_needs_no_feathering_and_a_covering_finer_layer_replaces_it(
     z, idx, stats = bh.blend([("coarse", coarse), ("fine", fine)], cell=500, valid=lambda a: a < 0)
     assert z[15, 15] == -140 and "fine" in stats  # the interior is entirely the finer layer
     assert -140 < z[0, 0] < -100  # the grid edge counts as a boundary: the finer layer is feathered in over the first cells
+
+
+def test_feather_weight_in_strips_matches_one_transform():
+    import build_hires as bh
+    import numpy as np
+    from scipy.ndimage import distance_transform_edt
+
+    rng = np.random.default_rng(1)
+    ok = rng.random((300, 200)) > 0.02
+    ok[120:180, 50:90] = False
+    for cell in (200, 400, 1500):
+        whole = np.clip(distance_transform_edt(ok) * (cell / bh.FEATHER_M), 0, 1).astype("float32")
+        assert np.array_equal(bh.feather_weight(ok, cell, rows=37), whole)

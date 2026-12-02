@@ -8,6 +8,11 @@ sigma 0.8). Nothing is contoured or resampled by another rule. One smoothed surf
   norway  sea floor everywhere, land only inside Norway; land of every other country is null
   koppen  Köppen-Geiger class (Beck and others 2023, 1991 to 2020) on land, null at sea (regional level only)
 
+Export frames (role "export": ED50, nodes on multiples of the cell) also get the full surface as a coloured GeoTIFF per
+colour scheme, `<stem>_colour_<style>.tif` with a `.tfw` world file, for draping on the surface in Petrel: Relief's five
+styles (base_tint.STYLES, with their sky shade) and Detuned (the colours of the elevation colour bar). `--colour none`
+turns them off, `--colour terracotta,detuned` picks schemes.
+
 Per product: an Irap classic ASCII grid (Petrel: Import > Irap classic grid) with Z positive down, the Petrel convention,
 a float32 GeoTIFF in the region's CRS with Z as elevation (sea negative, as everywhere in Relief), and a preview map.
 Colour bars: elevation on the house Detuned scale, the same with one land bar per climate zone, and the Köppen classes;
@@ -25,6 +30,7 @@ import argparse
 import csv
 import hashlib
 import json
+import struct
 import sys
 import time
 from pathlib import Path
@@ -37,13 +43,18 @@ from base_tint import (
     LB,
     LMAX,
     SB,
+    SHADE_GAIN,
     SMAX,
+    STYLES,
     ZONES,
     land_stops,
     linear_land,
     linear_ramp,
+    shaded,
+    style_key,
+    style_tint,
 )
-from build import LOD_RULES, load_merged
+from build import FLAT, LOD_RULES, load_merged
 from PIL import Image, ImageDraw, ImageFont
 from pyproj import Transformer
 from rasterio.enums import Resampling
@@ -53,12 +64,13 @@ from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filt
 from shapely.geometry import shape
 from shapely.ops import transform as shp_transform
 from shapely.ops import unary_union
-from sky_view import sky_hillshade
+from sky_view import search_cells, sky_hillshade
 
 ROOT = Path(__file__).resolve().parents[1]
 KOPPEN = ROOT / "data" / "raw" / "climate" / "1991_2020" / "koppen_geiger_0p00833333.tif"
 NE_COUNTRIES = ROOT / "data" / "raw" / "natural_earth" / "ne_10m_admin_0_countries.geojson"
 NODATA_IRAP = 9999900.0
+NODATA_IRAP_BIN = 1e30  # the binary undefined value, as xtgeo writes and reads it (UNDEF_MAP_IRAPB)
 SEA_STOPS = DETUNED_SEA["light"]
 ATTRIBUTION = [
     "Copernicus DEM GLO-90: © DLR e.V. 2010-2014 and © Airbus 2014-2018, provided under COPERNICUS by the European Union and ESA.",
@@ -96,6 +108,8 @@ def smoothed(region: str, lod: str, crs: str | None = None) -> tuple[np.ndarray,
     a = AREAS[region]
     cell = a["lods"][lod]["cell"]
     sigma = LOD_RULES[lod]["sigma"]
+    if a.get("role") == "export" and crs in (None, a["crs"]):
+        return node_aligned(region, cell, sigma)
     if crs is None or crs == a["crs"]:
         z, tr = load_merged(region, a, cell)
         return gaussian_filter(np.nan_to_num(z, nan=0.0), sigma).astype("float32"), tr, {"cell_m": cell, "sigma_cells": sigma}
@@ -117,6 +131,31 @@ def smoothed(region: str, lod: str, crs: str | None = None) -> tuple[np.ndarray,
     den = gaussian_filter(m, sigma)
     zs = np.where(m > 0, num / np.maximum(den, 1e-6), np.nan).astype("float32")
     return zs, tr, {"cell_m": cell, "sigma_cells": sigma}
+
+
+def node_aligned(region: str, cell: float, sigma: float) -> tuple[np.ndarray, rasterio.Affine, dict]:
+    """An export frame's surface with its nodes on whole multiples of the cell: the first at or inside x0, the last at or
+    inside x1, and the same in y. Where the frame is a whole number of cells, as frame A at 200 and 400 m, the nodes run
+    from edge to edge; at 800 m frame A starts at x −529,600. The nodes of every cell size nest (each 800 m node is a
+    400 m and a 200 m node).
+
+    The merged grid is averaged onto cells centred on those nodes, so a node on the frame edge averages the half cell inside
+    it. At the merged grid's own cell this is a 2 x 2 mean, half a cell of extra smoothing before the level's Gaussian.
+    """
+    a = AREAS[region]
+    x0, y0, x1, y1 = a["extent"]
+    nx0, ny0 = np.ceil(x0 / cell) * cell, np.ceil(y0 / cell) * cell
+    nx1, ny1 = np.floor(x1 / cell) * cell, np.floor(y1 / cell) * cell
+    w, h = round((nx1 - nx0) / cell) + 1, round((ny1 - ny0) / cell) + 1
+    tr = rasterio.Affine(cell, 0, nx0 - cell / 2, 0, -cell, ny1 + cell / 2)
+    z = np.full((h, w), np.nan, dtype="float32")
+    with rasterio.open(ROOT / "data" / "raw" / region / "hires.tif") as src:
+        reproject(rasterio.band(src, 1), z, dst_transform=tr, dst_crs=a["crs"], dst_nodata=np.nan, resampling=Resampling.average)
+    m = (~np.isnan(z)).astype("float32")
+    num = gaussian_filter(np.nan_to_num(z, nan=0.0) * m, sigma)
+    den = gaussian_filter(m, sigma)
+    zs = np.where(m > 0, num / np.maximum(den, 1e-6), np.nan).astype("float32")
+    return zs, tr, {"cell_m": cell, "sigma_cells": sigma, "nodes": "on whole multiples of the cell"}
 
 
 def country_masks(region: str, shape_hw: tuple[int, int], tr: rasterio.Affine, crs: str) -> tuple[np.ndarray, np.ndarray]:
@@ -187,11 +226,107 @@ def write_irap(path: Path, zdown: np.ndarray, tr: rasterio.Affine) -> None:
             f.write("\n".join(" ".join(f"{v:.2f}" for v in row) for row in lines[i : i + 20000]) + "\n")
 
 
+def write_irap_binary(path: Path, zdown: np.ndarray, tr: rasterio.Affine) -> None:
+    """Irap RMS binary (.gri): big-endian Fortran records, a 32-, 16- and 28-byte header, then one record per row of
+    float32 values, x fastest, rows south to north, 1e30 undefined. The layout is xtgeo 4.28's export_irap_binary,
+    checked by reading the file back with xtgeo (see docs/petrel-surfaces.md)."""
+    h, w = zdown.shape
+    cell = tr.a
+    xmin, ymin = tr.c + cell / 2, tr.f + tr.e * h + cell / 2
+    head = struct.pack(">3i6f3i3f10i", 32, -996, h, xmin, xmin + cell * (w - 1), ymin, ymin + cell * (h - 1), cell, cell, 32,
+                       16, w, 0.0, xmin, ymin, 16, 28, 0, 0, 0, 0, 0, 0, 0, 28)
+    mark = np.frombuffer(struct.pack(">i", w * 4), dtype=np.uint8)
+    rows = np.ascontiguousarray(np.where(np.isnan(zdown), NODATA_IRAP_BIN, zdown)[::-1], dtype=">f4")
+    with path.open("wb") as f:
+        f.write(head)
+        for i in range(0, h, 512):  # bytes, not floats: numpy would otherwise turn the block back to native byte order
+            blk = rows[i : i + 512]
+            rec = np.empty((len(blk), w * 4 + 8), dtype=np.uint8)
+            rec[:, :4], rec[:, -4:] = mark, mark
+            rec[:, 4:-4] = blk.view(np.uint8).reshape(len(blk), w * 4)
+            f.write(rec.tobytes())
+
+
 def write_tif(path: Path, z: np.ndarray, tr: rasterio.Affine, crs: str, tags: dict) -> None:
     with rasterio.open(path, "w", driver="GTiff", height=z.shape[0], width=z.shape[1], count=1, dtype="float32", crs=crs,
                        transform=tr, nodata=np.nan, compress="deflate", predictor=3) as dst:
         dst.write(z.astype("float32"), 1)
         dst.update_tags(**tags)
+
+
+# ---------------------------------------------------------------- colour GeoTIFFs
+
+COLOUR_SCHEMES = [*STYLES, "detuned"]
+DETUNED_SHADE = {"land": 0.35, "sea": 0.9}  # preview/palette.js detunedStyle: shadeK and seaShadeK
+
+
+def upsample_rows(c: np.ndarray, k: int, r0: int, r1: int, w: int) -> np.ndarray:
+    """Rows r0..r1 of a grid k times finer than `c` (rows, cols, ...), bilinear between the coarse cells' centres."""
+    rows = (np.arange(r0, r1) + 0.5) / k - 0.5
+    cols = (np.arange(w) + 0.5) / k - 0.5
+    ri, ci = np.clip(rows, 0, c.shape[0] - 1), np.clip(cols, 0, c.shape[1] - 1)
+    i0, j0 = np.floor(ri).astype(int), np.floor(ci).astype(int)
+    i1, j1 = np.minimum(i0 + 1, c.shape[0] - 1), np.minimum(j0 + 1, c.shape[1] - 1)
+    fi, fj = (ri - i0)[:, None], (ci - j0)[None, :]
+    if c.ndim == 3:
+        fi, fj = fi[..., None], fj[..., None]
+    top = c[i0][:, j0] * (1 - fj) + c[i0][:, j1] * fj
+    bot = c[i1][:, j0] * (1 - fj) + c[i1][:, j1] * fj
+    return (top * (1 - fi) + bot * fi).astype("float32")
+
+
+def write_colour_tifs(out: Path, stem: str, z: np.ndarray, tr: rasterio.Affine, crs: str, cell: float, weights: np.ndarray, k: int,
+                      schemes: list[str], tags: dict, rows: int = 1024) -> list[str]:
+    """One RGB GeoTIFF per colour scheme on the surface's own nodes, with the sky shade of the surface at its full cell.
+
+    The shade is computed in row strips padded by the sky-view search radius, so it equals one pass over the whole grid
+    without holding its temporaries. Climate weights come from the preview's grid (k times coarser) and are interpolated."""
+    h, w = z.shape
+    pad = search_cells(cell) + 2
+    prof = dict(driver="GTiff", height=h, width=w, count=3, dtype="uint8", crs=crs, transform=tr, photometric="RGB",
+                compress="deflate", predictor=2, tiled=True, blockxsize=512, blockysize=512, BIGTIFF="IF_SAFER")
+    names = [f"{stem}_colour_{sc}.tif" for sc in schemes]
+    dsts = [rasterio.open(out / n, "w", **prof) for n in names]
+    try:
+        for r0 in range(0, h, rows):
+            r1 = min(h, r0 + rows)
+            a, b = max(0, r0 - pad), min(h, r1 + pad)
+            m = sky_hillshade(z[a:b], cell)[r0 - a : r1 - a]
+            zb = z[r0:r1]
+            shade = np.clip(128 / 255 + (np.clip(m * FLAT, 0, 1) - FLAT) * SHADE_GAIN, 0, 1)  # neutral shade, flat 0.5 (base_tint)
+            wb = weights[r0:r1] if k == 1 else upsample_rows(weights, k, r0, r1, w)
+            wb = wb / np.maximum(wb.sum(axis=-1, keepdims=True), 1e-6)
+            for sc, d in zip(schemes, dsts):
+                if sc == "detuned":
+                    kk = np.where(zb < 0, DETUNED_SHADE["sea"], DETUNED_SHADE["land"])
+                    img = elevation_rgb(zb, wb) * (1 + (m - 1) * kk)[..., None]
+                else:
+                    img = shaded(style_tint(zb, sc, wb[..., ZONES.index("arid")]), shade, zb, sc)
+                d.write(np.clip(np.round(img), 0, 255).astype("uint8").transpose(2, 0, 1), window=((r0, r1), (0, w)))
+        for sc, d in zip(schemes, dsts):
+            d.update_tags(**tags, colour_scheme=sc, colour_scheme_name="Detuned" if sc == "detuned" else STYLES[sc]["name"],
+                          shade="sky shade at the surface cell" + (", Detuned strengths land 0.35, sea 0.9" if sc == "detuned" else ", the style's strengths"))
+    finally:
+        for d in dsts:
+            d.close()
+    for n in names:  # a world file as well: some importers read it before the GeoTIFF tags
+        (out / n).with_suffix(".tfw").write_text("\n".join(f"{v:.6f}" for v in (tr.a, tr.d, tr.b, tr.e, tr.c + tr.a / 2, tr.f + tr.e / 2)) + "\n")
+    return names
+
+
+def write_scheme_keys(out: Path, zmin: float, zmax: float, schemes: list[str]) -> None:
+    """colour_schemes.csv: each style's stops (metres, colour) within the surface's range, for a legend beside the image."""
+    with (out / "colour_schemes.csv").open("w", newline="", encoding="utf-8") as f:
+        wr = csv.writer(f)
+        wr.writerow(["scheme", "name", "part", "from_m", "hex", "stepped"])
+        for sc in schemes:
+            if sc == "detuned":
+                wr.writerow([sc, "Detuned", "all", "colourbar_elevation_stops.csv", "", "false"])
+                continue
+            key = style_key(sc, zmin, zmax)
+            for part in ("sea", "land"):
+                for v, hx in key[part]:
+                    wr.writerow([sc, key["name"], part, v, hx, str(key["stepped"]).lower()])
 
 
 # ---------------------------------------------------------------- colour
@@ -412,19 +547,34 @@ def fingerprint(region: str, lods: list[str], crs: str) -> dict:
             "code": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16]}
 
 
-CRS_LABEL = {"EPSG:3035": "ETRS89 / LAEA Europe (EPSG:3035)", "EPSG:25831": "ETRS89 / UTM zone 31N (EPSG:25831)"}
-CRS_TAG = {"EPSG:3035": "", "EPSG:25831": "_utm31"}
+CRS_LABEL = {"EPSG:3035": "ETRS89 / LAEA Europe (EPSG:3035)", "EPSG:25831": "ETRS89 / UTM zone 31N (EPSG:25831)",
+             "EPSG:23031": "ED50 / UTM zone 31N (EPSG:23031)", "EPSG:23033": "ED50 / UTM zone 33N (EPSG:23033)"}
+CRS_TAG = {"EPSG:3035": "", "EPSG:25831": "_utm31", "EPSG:23031": "", "EPSG:23033": ""}  # ED50: the export frames' own CRS
+PREVIEW_MAX_PX = 3000  # larger surfaces are previewed, and their climate weights computed, on a block-averaged copy
 
 
-def run(region: str, lods: list[str], force: bool, dry: bool, crs: str | None = None) -> int:
+def block_mean(z: np.ndarray, k: int) -> np.ndarray:
+    """Mean of k x k blocks (NaN-aware), trimming the ragged edge."""
+    h, w = (z.shape[0] // k) * k, (z.shape[1] // k) * k
+    b = z[:h, :w].reshape(h // k, k, w // k, k)
+    with np.errstate(invalid="ignore"):
+        return np.nanmean(b, axis=(1, 3)).astype("float32")
+
+
+def run(region: str, lods: list[str], force: bool, dry: bool, crs: str | None = None, colour: str | None = None) -> int:
     crs = crs or AREAS[region]["crs"]
+    export = AREAS[region].get("role") == "export" and crs == AREAS[region]["crs"]
+    colour = colour or ("all" if export else "none")
+    schemes = [] if colour == "none" else COLOUR_SCHEMES if colour == "all" else colour.split(",")
+    if unknown := [sc for sc in schemes if sc not in COLOUR_SCHEMES]:
+        raise SystemExit(f"unknown colour scheme {', '.join(unknown)}; known: {', '.join(COLOUR_SCHEMES)}")
     if crs not in CRS_TAG:
         raise SystemExit(f"CRS {crs} has no output tag; known: {', '.join(CRS_TAG)}")
     tag = CRS_TAG[crs]
     label = CRS_LABEL[crs]
     out = ROOT / "data" / "out" / region / "petrel"
     runs = out / f"runs{tag}.json"
-    fp = fingerprint(region, lods, crs)
+    fp = {**fingerprint(region, lods, crs), "colour": schemes}
     prev = json.loads(runs.read_text()) if runs.exists() else None
     done = prev is not None and prev["fingerprint"] == fp and all((out / f).exists() for f in prev["files"])
     if done and not force:
@@ -434,14 +584,18 @@ def run(region: str, lods: list[str], force: bool, dry: bool, crs: str | None = 
         print("would run: " + ("--force" if force else "inputs, settings or code changed") + f", levels {', '.join(lods)}")
         return 0
     out.mkdir(parents=True, exist_ok=True)
+    binary = AREAS[region].get("role") == "export"  # export frames are large: Irap binary (.gri) at half the size of ASCII
+    irap = (lambda stem, z, t: write_irap_binary(stem.with_suffix(".gri"), z, t)) if binary else (lambda stem, z, t: write_irap(stem.with_suffix(".irap"), z, t))
     stats: dict = {}
     for lod in lods:
         t0 = time.time()
         zs, tr, cfg = smoothed(region, lod, crs)
         cell = cfg["cell_m"]
         norway, land = country_masks(region, zs.shape, tr, crs)
-        cls = koppen_classes(zs.shape, tr, crs)
-        weights = zone_weights(cls, cell)
+        k = max(1, -(-max(zs.shape) // PREVIEW_MAX_PX))
+        pv = (lambda g: g) if k == 1 else (lambda g: block_mean(g, k))  # the preview's grid
+        cls = koppen_classes(zs.shape, tr, crs) if k == 1 or lod == "regional" else None
+        weights = zone_weights(cls if k == 1 else koppen_classes(pv(zs).shape, tr * rasterio.Affine.scale(k), crs), cell * k)
         tags = {"source": "Relief " + region + " merged grid", "smoothing": f"mean to {cell:.0f} m, Gaussian sigma {cfg['sigma_cells']} cells (Relief {lod} level)",
                 "vertical": "metres; land on EGM2008 (Copernicus), sea floor EMODnet DTM chart datum; not unified", "confidence": "Derived"}
         outside = np.isnan(zs)  # corners of the frame the source does not reach (other CRS only)
@@ -454,33 +608,45 @@ def run(region: str, lods: list[str], force: bool, dry: bool, crs: str | None = 
         variants = {"full": full, "norway": nor}
         for name, z in variants.items():
             stem = f"{region}{tag}_{lod}_{name}"
-            write_irap(out / f"{stem}_zdown.irap", -z, tr)
+            irap(out / f"{stem}_zdown", -z, tr)
             write_tif(out / f"{stem}_elevation.tif", z, tr, crs, {**tags, "z": "elevation, sea negative", "variant": name})
-            title = {"full": "Elevation and bathymetry, North Sea basin and surrounds",
+            place = "North Sea basin and surrounds" if region == "ne_europe" else AREAS[region]["name"].removesuffix(", for Petrel")
+            title = {"full": f"Elevation and bathymetry, {place}",
                      "norway": "Elevation and bathymetry, Norway land only"}[name]
-            note = (f"Smoothed surface, {cell:,.0f} m cells (Relief {lod} level, sigma {cfg['sigma_cells']}). "
+            note = (f"Smoothed surface, {cell:,.0f} m cells (Relief {lod} level, sigma {cfg['sigma_cells']}"
+                    + (", nodes on multiples of the cell" if "nodes" in cfg else "") + (f"; preview averaged to {cell * k:,.0f} m" if k > 1 else "") + "). "
                     + ("Land of other countries is null (grey)." if name == "norway" else "Land tint by climate zone; sea floor on the shelf scale to 1,300 m."))
-            preview(out / f"{stem}_preview.png", np.nan_to_num(z, nan=0.0), weights, cell, title, note, label, null=np.isnan(z))
+            zp = pv(z)
+            preview(out / f"{stem}_preview.png", np.nan_to_num(zp, nan=0.0), weights, cell * k, title, note, label, null=np.isnan(zp))
             stats[stem] = {"z_min": float(np.nanmin(z)), "z_max": float(np.nanmax(z)), "null_cells": int(np.isnan(z).sum()), "shape": list(z.shape)}
+        if schemes:
+            t1 = time.time()
+            write_colour_tifs(out, f"{region}{tag}_{lod}_full", zs, tr, crs, cell, weights, k, schemes, tags)
+            print(f"  colour GeoTIFFs ({len(schemes)}): {time.time() - t1:.0f} s")
         if lod == "regional":
             kg = np.where(land & (cls > 0), cls, 0).astype("float32")
             kg[kg == 0] = np.nan
-            write_irap(out / f"{region}{tag}_{lod}_koppen.irap", kg, tr)
+            irap(out / f"{region}{tag}_{lod}_koppen", kg, tr)
             write_tif(out / f"{region}{tag}_{lod}_koppen.tif", kg, tr, crs, {**tags, "z": "Köppen-Geiger class code 1-30 (Beck and others 2023)", "confidence": "Observed, modelled climate"})
             codes, n = np.unique(kg[~np.isnan(kg)].astype(int), return_counts=True)
             counts = dict(zip(codes.tolist(), n.tolist()))
             write_koppen_legend(out, counts)
             colour = np.zeros(zs.shape + (3,), dtype=np.float32) + 255
-            for k in counts:
-                colour[kg == k] = kg_colour(k, list(counts))
-            preview(out / f"{region}{tag}_{lod}_koppen_preview.png", zs, weights, cell, "Climate zones (Köppen-Geiger) on the smoothed surface",
-                    "Hue by zone group, lightness by class; sea is white. See koppen_legend.csv.", label, climate=np.where(np.isnan(kg)[..., None], 255, colour))
+            for code in counts:
+                colour[kg == code] = kg_colour(code, list(counts))
+            colour = np.where(np.isnan(kg)[..., None], 255, colour)
+            if k > 1:
+                colour = np.stack([pv(colour[..., c]) for c in range(3)], axis=-1)
+            preview(out / f"{region}{tag}_{lod}_koppen_preview.png", pv(zs), weights, cell * k, "Climate zones (Köppen-Geiger) on the smoothed surface",
+                    "Hue by zone group, lightness by class; sea is white. See koppen_legend.csv.", label, climate=colour)
             stats[f"{region}{tag}_{lod}_koppen"] = {"classes": {KG[k]: v for k, v in counts.items()}}
         print(f"{lod}: {zs.shape[1]}x{zs.shape[0]} at {cell:.0f} m, {time.time() - t0:.0f} s")
     write_colour_tables(out)
     write_bars(out)
+    if schemes:
+        write_scheme_keys(out, min(v["z_min"] for v in stats.values() if "z_min" in v), max(v["z_max"] for v in stats.values() if "z_max" in v), schemes)
     (out / "ATTRIBUTION.txt").write_text("\n".join(ATTRIBUTION) + "\n", encoding="utf-8")
-    shared = ("colourbar_", "koppen_legend", "ATTRIBUTION")
+    shared = ("colourbar_", "koppen_legend", "ATTRIBUTION", "colour_schemes")
     files = sorted(p.name for p in out.iterdir() if p.is_file() and (p.name.startswith(shared) or p.name.startswith(f"{region}{tag}_") and not (not tag and "_utm31_" in p.name)))
     runs.write_text(json.dumps({"fingerprint": fp, "files": files, "stats": stats, "built": time.strftime("%Y-%m-%d")}, indent=1))
     print(f"wrote {len(files)} files to {out}")
@@ -494,8 +660,9 @@ def main() -> int:
     p.add_argument("--force", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--crs", default=None, help="output CRS, default the region CRS; EPSG:25831 for UTM 31N")
+    p.add_argument("--colour", default=None, help=f"coloured GeoTIFFs: all, none or a list of {','.join(COLOUR_SCHEMES)}; default all for export frames, none otherwise")
     a = p.parse_args()
-    return run(a.region, a.lods.split(","), a.force, a.dry_run, a.crs)
+    return run(a.region, a.lods.split(","), a.force, a.dry_run, a.crs, a.colour)
 
 
 if __name__ == "__main__":

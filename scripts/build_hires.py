@@ -552,6 +552,21 @@ def warp_pieces(files: list[Path], tr, w, h, crs, cell: float) -> np.ndarray:
     return out
 
 
+def feather_weight(ok: np.ndarray, cell: float, rows: int = 1024) -> np.ndarray:
+    """min(1, distance to the nearest cell outside `ok` / FEATHER_M), computed in row strips.
+
+    Only distances below FEATHER_M matter, so each strip is padded by that many cells and the result is the same as one
+    distance transform of the whole grid, without its float64 and index arrays over 90 M cells (the 200 m Petrel frame)."""
+    h = ok.shape[0]
+    pad = math.ceil(FEATHER_M / cell) + 1
+    out = np.empty(ok.shape, dtype="float32")
+    for r0 in range(0, h, rows):
+        a, b = max(0, r0 - pad), min(h, r0 + rows + pad)
+        d = distance_transform_edt(ok[a:b])
+        out[r0 : min(h, r0 + rows)] = np.clip(d[r0 - a : r0 - a + min(rows, h - r0)] * (cell / FEATHER_M), 0, 1)
+    return out
+
+
 def blend(layers: list[tuple[str, np.ndarray]], cell: float, valid) -> tuple[np.ndarray, np.ndarray, dict]:
     """Coarse-to-fine blend. `layers` run from the coarsest to the finest; each finer layer is feathered in over
     FEATHER_M at its edge. Returns the surface, the index (1-based, 0 = none) of the layer that dominates each
@@ -576,7 +591,7 @@ def blend(layers: list[tuple[str, np.ndarray]], cell: float, valid) -> tuple[np.
             d = a[both] - z[both]
             stats[name] = {"overlap_cells": int(both.sum()), "median_diff_m": round(float(np.median(d)), 1),
                            "p90_abs_diff_m": round(float(np.percentile(np.abs(d), 90)), 1)}
-        wgt = np.clip(distance_transform_edt(ok) * (cell / FEATHER_M), 0, 1).astype("float32")
+        wgt = feather_weight(ok, cell)
         wgt[~ok] = 0
         wgt = np.where(np.isfinite(z), wgt, ok.astype("float32"))
         base = np.where(np.isfinite(z), z, a)

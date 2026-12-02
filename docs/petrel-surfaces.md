@@ -8,6 +8,21 @@ uv run python scripts/petrel_surfaces.py ne_europe [--lods regional,detail] [--f
 
 Output is `data/out/ne_europe/petrel/` (not committed). A second run on the same inputs, settings and code stops with "unchanged".
 
+## Export frames
+
+The frames registered with `"role": "export"` (docs/plan-petrel-frames.md) are drawn in the Petrel project's own CRS, ED50 / UTM 31N and 33N, so their surfaces are written without the rotation and nulls described below:
+
+```
+uv run python scripts/petrel_surfaces.py petrel_nw_europe --lods overview,regional,detail          # 800, 400, 200 m
+uv run python scripts/petrel_surfaces.py petrel_nw_europe_barents --lods regional,detail           # 800, 400 m
+```
+
+Their grids are written as **Irap RMS binary** (`*_zdown.gri`; Petrel: Import > IRAP RMS grid (binary)), owner's choice 2026-12-01, at about half the size of the ASCII files: big-endian float32 in Fortran records, one record per row, Z positive down, undefined 1e30. The layout is xtgeo 4.28's `export_irap_binary`, and a test grid written here is byte-identical to xtgeo's own export of it; xtgeo reads it back equal to the ASCII grid. Petrel's handling of the 1e30 undefined value (rather than ASCII's 9999900) is unchecked until a Petrel session reads a `_norway_` grid, the only product with large null areas. Their nodes sit on the round coordinates of the frame (x0, x0 + cell, ... x1: one more node each way than cells), averaged from the merged grid onto cells centred on those nodes. Surfaces wider than 3,000 cells are previewed, and their climate weights computed, on a block-averaged copy; the Irap and GeoTIFF keep every node.
+
+### Colour GeoTIFFs
+
+Each level of an export frame also comes as a coloured image per colour scheme, `<id>_<level>_full_colour_<scheme>.tif` (RGB, 8 bit, deflate, tiled, BigTIFF when needed) with a `.tfw` world file, in the frame's ED50 CRS and on the surface's own nodes (pixel centre on node), for draping on the surface in Petrel. The schemes are Relief's five styles, each with its sky shade at its own strength (`terracotta`, `seabed`, `night`, `shell`, `air`; `base_tint.STYLES`), and `detuned`, the colours of `colourbar_elevation*` with the Detuned shade strengths (land 0.35, sea 0.9). The shade is computed at the level's own cell, in row strips padded by the sky-view search radius, so it is the same as one pass over the grid; climate weights (the arid ramp, the zone blend) come from the preview grid and are interpolated. `colour_schemes.csv` lists every scheme's stops within the frame's heights and depths, for a legend. `--colour none` leaves them out; `--colour terracotta,detuned` picks schemes. Time on this laptop for six schemes: 26 s at 800 m, 2 min at 400 m and 7.5 min at 200 m for frame A.
+
 ## Products
 
 | Product | Content |

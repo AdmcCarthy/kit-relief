@@ -18,6 +18,8 @@ layers are built at.
 | `europe_s2s` | Every European catchment of the source-to-sink work, whole: Iberia and the Atlantic margin to the Urals, the Mediterranean to Novaya Zemlya (analysis frame, 5,500 x 4,600 km); ocean depth scale with the shelf's fine steps (docs/plan-europe-frame.md) | EPSG:3035 | 3,720 × 3,060 km |
 | `med_west` | The western Mediterranean at EMODnet's native cell: Gulf of Lion shelf edge and canyons, Rhône channel and Neofan, Var canyon, Ebro margin, Corsica and Sardinia (analysis frame, 120 m tile level; docs/plan-landforms-frames.md) | EPSG:3035 | 1,190 × 1,020 km |
 | `central_graben` | The Central North Sea, Hebrides to Jutland, for the Central Graben in the UK, Norwegian and Danish sectors; a display frame of 2.33 : 1 with a pinned extent, merged grid at 125 m and a fine base for field maps (docs/plan-central-graben-frames.md) | ETRS89 / UTM 31N (EPSG:25831) | 1,050 × 450 km |
+| `petrel_nw_europe` | Export frame for Petrel: Ireland to the Baltic, Brittany to 62.3 N, the whole North Sea; north-up in ED50, pinned extent, merged at 200 m (docs/plan-petrel-frames.md) | ED50 / UTM 31N (EPSG:23031) | 1,930 × 1,850 km |
+| `petrel_nw_europe_barents` | Export frame for Petrel: frame `petrel_nw_europe` whole, the Norwegian Sea, Svalbard, Franz Josef Land, Novaya Zemlya; merged at 400 m | ED50 / UTM 33N (EPSG:23033) | 3,620 × 4,170 km |
 | `atlantic` | The Atlantic, Arctic to Southern Ocean, for spreading ridges; ocean depth scale | Lambert azimuthal equal-area, 25 W (custom) | 11,790 × 15,080 km |
 | `world` | Locator and global context; ocean depth scale | Equal Earth (EPSG:8857) | 34,488 × 16,786 km |
 
@@ -28,6 +30,8 @@ which replaced the earlier 2 : 1 rule on 2026-11-11; the three `*_wide` regions 
 the region they widen, so layers drawn in that region's coordinates (catchments, wells, blocks) register without conversion, and
 extend it east and west: more sea and more land as context, never less than the original frame. Each is built like any other region.
 They are not the Sodir coverage frames, so they carry no `coverage` block.
+
+A region with `"role": "export"` (`petrel_nw_europe`, `petrel_nw_europe_barents`) is a north-up rectangle in the CRS of the Petrel project it feeds, so grids exported from it need no rotation; it is not a display frame either.
 
 A region with `"role": "analysis"` (`europe_s2s`, `med_west`) is a frame made for computation: `europe_s2s` so every catchment is whole, `med_west` so a canyon or a channel is resolved. It may be any
 shape and is not a display frame: a story draws it through landscape frames cut from it. A test keeps every `*_wide` region at 2 : 1

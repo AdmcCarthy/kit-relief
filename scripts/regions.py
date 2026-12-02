@@ -104,6 +104,8 @@ def sync() -> None:
         r["built"] = (ROOT / "data" / "out" / r["id"] / "manifest.json").exists()  # layers committed under data/out
         crs = crs_of(r)
         r["crs"]["proj4"] = crs.to_proj4() or ""
+        if "towgs84" in r["crs"]:  # a PROJ string drops the datum shift of a non-WGS 84 datum (ED50): keep it for proj4js
+            r["crs"]["proj4"] = r["crs"]["proj4"].replace(" +units", " +towgs84=" + ",".join(str(v) for v in r["crs"]["towgs84"]) + " +units")
         r["crs"]["epsg"] = crs.to_epsg()
         feats.append({"type": "Feature", "properties": {"id": r["id"], "name": r["name"], "crs": r["crs"]["code"]},
                       "geometry": json.loads(json.dumps(outline(r).__geo_interface__))})

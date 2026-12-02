@@ -665,6 +665,35 @@
         "emodnet_dtm_2024"
       ],
       "gain": "EMODnet's native 1/16 arc-minute (about 115 m) over the Central North Sea, merged at 125 m (`build_hires.py run central_graben --cell 125`), so a 30 km field window holds 240 cells and not the 100 of the 300 m detail level. Land stays GLO-90 as context. EMODnet covers the whole frame, so no coarser sea source is planned. The single web texture is averaged to 300 m; the tile pyramid and the fine base (`scripts/fine_base.py`) keep 125 m (docs/plan-central-graben-frames.md)."
+    },
+    "petrel_nw_europe": {
+      "web_cell_m": {
+        "now": 800,
+        "hires": 200
+      },
+      "land": [
+        "cop_glo90"
+      ],
+      "sea": [
+        "emodnet_dtm_2024",
+        "etopo_2022_60s"
+      ],
+      "gain": "Export frame for Petrel (docs/plan-petrel-frames.md). Merged once at 200 m in ED50 / UTM 31N (`build_hires.py run petrel_nw_europe --cell 200`) from GLO-90 and EMODnet's 115 m, so the 200, 400 and 800 m Petrel grids are averaged from one grid and never warped twice. ETOPO fills only where EMODnet has no value."
+    },
+    "petrel_nw_europe_barents": {
+      "web_cell_m": {
+        "now": 800,
+        "hires": 400
+      },
+      "land": [
+        "cop_glo90"
+      ],
+      "sea": [
+        "emodnet_dtm_2024",
+        "ibcao_v5",
+        "etopo_2022_60s"
+      ],
+      "gain": "Export frame for Petrel (docs/plan-petrel-frames.md). Merged once at 400 m in ED50 / UTM 33N (`build_hires.py run petrel_nw_europe_barents --cell 400`): GLO-90 on land, EMODnet's 115 m to 43 E, IBCAO 5.2 at 400 m east of 43 E and north of Svalbard, ETOPO only where both are empty. The 400 and 800 m Petrel grids are averaged from that one grid."
     }
   }
 }

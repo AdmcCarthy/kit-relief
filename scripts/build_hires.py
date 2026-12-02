@@ -54,7 +54,7 @@ from scipy.ndimage import distance_transform_edt
 from shapely.geometry import box
 
 ROOT = Path(__file__).resolve().parents[1]
-PLAN = json.loads((ROOT / "regions" / "sources.json").read_text())
+PLAN = json.loads((ROOT / "regions" / "sources.json").read_text(encoding="utf-8"))
 SOURCES = PLAN["sources"]
 FEATHER_M = 1500
 NODATA_LIMIT = 2e4  # heights beyond +-20 km are nodata sentinels

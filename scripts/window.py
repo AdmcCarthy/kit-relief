@@ -104,7 +104,7 @@ def build(frame: str, name: str, bounds: tuple[float, float, float, float], cell
     return out / f"{name}.tif"
 
 
-DEM_SOURCE = json.loads((ROOT / "regions" / "sources.json").read_text())["sources"]["cop_glo90"]
+DEM_SOURCE = json.loads((ROOT / "regions" / "sources.json").read_text(encoding="utf-8"))["sources"]["cop_glo90"]
 
 
 def utm_of(lon: float, lat: float) -> str:
@@ -161,7 +161,7 @@ def dem_window(name: str, w: float, s: float, e: float, n: float, cell: float = 
     return out / f"{name}.tif"
 
 
-GEBCO_SOURCE = json.loads((ROOT / "regions" / "sources.json").read_text())["sources"]["gebco_2026"]
+GEBCO_SOURCE = json.loads((ROOT / "regions" / "sources.json").read_text(encoding="utf-8"))["sources"]["gebco_2026"]
 
 
 def gebco_window(name: str, w: float, s: float, e: float, n: float, cell: float = 450.0, extra: dict | None = None) -> Path:

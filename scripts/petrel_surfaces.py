@@ -81,6 +81,20 @@ ATTRIBUTION = [
     "Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com",
 ]
 
+KOPPEN_LINE, NE_LINE = ATTRIBUTION[4], ATTRIBUTION[5]
+
+
+def attribution_for(region: str) -> list[str]:
+    """The attribution of a frame's surfaces: for an export frame, the sources its merged grid records (hires.json) and the
+    Köppen and Natural Earth lines; otherwise the fixed list of the ne_europe products."""
+    meta = ROOT / "data" / "raw" / region / "hires.json"
+    if AREAS[region].get("role") != "export" or not meta.exists():
+        return ATTRIBUTION
+    lines = json.loads(meta.read_text(encoding="utf-8")).get("attribution", [])
+    lines = ["Copernicus DEM GLO-90: " + a if a.startswith("© DLR") else a for a in lines]
+    return [*lines, KOPPEN_LINE, NE_LINE]
+
+
 # Beck and others (2023) class codes 1 to 30
 KG = {1: "Af", 2: "Am", 3: "Aw", 4: "BWh", 5: "BWk", 6: "BSh", 7: "BSk", 8: "Csa", 9: "Csb", 10: "Csc", 11: "Cwa", 12: "Cwb",
       13: "Cwc", 14: "Cfa", 15: "Cfb", 16: "Cfc", 17: "Dsa", 18: "Dsb", 19: "Dsc", 20: "Dsd", 21: "Dwa", 22: "Dwb", 23: "Dwc",
@@ -511,7 +525,7 @@ def write_koppen_legend(out: Path, counts: dict[int, int]) -> None:
 # ---------------------------------------------------------------- previews
 
 def preview(path: Path, z: np.ndarray, weights: np.ndarray, cell: float, title: str, note: str, crs_label: str, null: np.ndarray | None = None,
-            climate: np.ndarray | None = None) -> None:
+            climate: np.ndarray | None = None, attrib: list[str] | None = None) -> None:
     rgb = elevation_rgb(z, weights) if climate is None else climate
     m = sky_hillshade(z, cell)
     if climate is not None:
@@ -529,11 +543,13 @@ def preview(path: Path, z: np.ndarray, weights: np.ndarray, cell: float, title: 
     d.text((14, 44), note, fill=(74, 90, 99), font=font(12))
     canvas.paste(im, (0, pad - 12))
     yb = pad - 12 + im.height + 8
-    for lines, k in zip(ATTRIBUTION, range(len(ATTRIBUTION))):
-        if k < 3:
-            d.text((14, yb + k * 16), lines, fill=(74, 90, 99), font=font(10))
-    d.text((14, yb + 3 * 16), crs_label + ". Elevation: Derived (merged, then smoothed). " + ATTRIBUTION[3] + " " + ATTRIBUTION[5],
-           fill=(74, 90, 99), font=font(10))
+    if attrib is None:  # the ne_europe products: three source lines, then the OS and Kartverket line with the CRS
+        data, tail = ATTRIBUTION[:3], ATTRIBUTION[3] + " " + NE_LINE
+    else:  # an export frame: its own sources (the Köppen line belongs to the climate products)
+        data, tail = [a for a in attrib if a not in (KOPPEN_LINE, NE_LINE)][:3], NE_LINE
+    for k, line in enumerate(data):
+        d.text((14, yb + k * 16), line, fill=(74, 90, 99), font=font(10))
+    d.text((14, yb + 3 * 16), crs_label + ". Elevation: Derived (merged, then smoothed). " + tail, fill=(74, 90, 99), font=font(10))
     canvas.save(path, optimize=True)
 
 
@@ -586,6 +602,8 @@ def run(region: str, lods: list[str], force: bool, dry: bool, crs: str | None = 
     out.mkdir(parents=True, exist_ok=True)
     binary = AREAS[region].get("role") == "export"  # export frames are large: Irap binary (.gri) at half the size of ASCII
     irap = (lambda stem, z, t: write_irap_binary(stem.with_suffix(".gri"), z, t)) if binary else (lambda stem, z, t: write_irap(stem.with_suffix(".irap"), z, t))
+    attrib = attribution_for(region)
+    own = None if attrib is ATTRIBUTION else attrib
     stats: dict = {}
     for lod in lods:
         t0 = time.time()
@@ -617,11 +635,11 @@ def run(region: str, lods: list[str], force: bool, dry: bool, crs: str | None = 
                     + (", nodes on multiples of the cell" if "nodes" in cfg else "") + (f"; preview averaged to {cell * k:,.0f} m" if k > 1 else "") + "). "
                     + ("Land of other countries is null (grey)." if name == "norway" else "Land tint by climate zone; sea floor on the shelf scale to 1,300 m."))
             zp = pv(z)
-            preview(out / f"{stem}_preview.png", np.nan_to_num(zp, nan=0.0), weights, cell * k, title, note, label, null=np.isnan(zp))
+            preview(out / f"{stem}_preview.png", np.nan_to_num(zp, nan=0.0), weights, cell * k, title, note, label, null=np.isnan(zp), attrib=own)
             stats[stem] = {"z_min": float(np.nanmin(z)), "z_max": float(np.nanmax(z)), "null_cells": int(np.isnan(z).sum()), "shape": list(z.shape)}
         if schemes:
             t1 = time.time()
-            write_colour_tifs(out, f"{region}{tag}_{lod}_full", zs, tr, crs, cell, weights, k, schemes, tags)
+            write_colour_tifs(out, f"{region}{tag}_{lod}_full", zs, tr, crs, cell, weights, k, schemes, {**tags, "attribution": " | ".join(attrib)})
             print(f"  colour GeoTIFFs ({len(schemes)}): {time.time() - t1:.0f} s")
         if lod == "regional":
             kg = np.where(land & (cls > 0), cls, 0).astype("float32")
@@ -638,14 +656,14 @@ def run(region: str, lods: list[str], force: bool, dry: bool, crs: str | None = 
             if k > 1:
                 colour = np.stack([pv(colour[..., c]) for c in range(3)], axis=-1)
             preview(out / f"{region}{tag}_{lod}_koppen_preview.png", pv(zs), weights, cell * k, "Climate zones (Köppen-Geiger) on the smoothed surface",
-                    "Hue by zone group, lightness by class; sea is white. See koppen_legend.csv.", label, climate=colour)
+                    "Hue by zone group, lightness by class; sea is white. See koppen_legend.csv.", label, climate=colour, attrib=own)
             stats[f"{region}{tag}_{lod}_koppen"] = {"classes": {KG[k]: v for k, v in counts.items()}}
         print(f"{lod}: {zs.shape[1]}x{zs.shape[0]} at {cell:.0f} m, {time.time() - t0:.0f} s")
     write_colour_tables(out)
     write_bars(out)
     if schemes:
         write_scheme_keys(out, min(v["z_min"] for v in stats.values() if "z_min" in v), max(v["z_max"] for v in stats.values() if "z_max" in v), schemes)
-    (out / "ATTRIBUTION.txt").write_text("\n".join(ATTRIBUTION) + "\n", encoding="utf-8")
+    (out / "ATTRIBUTION.txt").write_text("\n".join(attrib) + "\n", encoding="utf-8")
     shared = ("colourbar_", "koppen_legend", "ATTRIBUTION", "colour_schemes")
     files = sorted(p.name for p in out.iterdir() if p.is_file() and (p.name.startswith(shared) or p.name.startswith(f"{region}{tag}_") and not (not tag and "_utm31_" in p.name)))
     runs.write_text(json.dumps({"fingerprint": fp, "files": files, "stats": stats, "built": time.strftime("%Y-%m-%d")}, indent=1))

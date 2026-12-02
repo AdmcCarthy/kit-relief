@@ -74,13 +74,13 @@ def main(region: str, source: str = "auto", cell: float | None = None) -> None:
     raw = ROOT / "data" / "raw" / region
     use = source if source != "auto" else ("hires" if (raw / "hires.tif").exists() else "current")
     if use == "hires":
-        meta = json.loads((raw / "hires.json").read_text())
+        meta = json.loads((raw / "hires.json").read_text(encoding="utf-8"))
         with rasterio.open(raw / "hires.tif") as s:
             z = np.nan_to_num(s.read(1), nan=0.0).astype("float32")
         cell_m, attribution = float(meta["cell_m"]), meta["attribution"]
         built = meta["built"]
     else:
-        plan = json.loads((ROOT / "regions" / "sources.json").read_text())["regions"][region]["web_cell_m"]
+        plan = json.loads((ROOT / "regions" / "sources.json").read_text(encoding="utf-8"))["regions"][region]["web_cell_m"]
         cell_m = cell or plan["now"]
         z = load_current(region, cell_m)[0].astype("float32")
         attribution, built = [], date.today().isoformat()

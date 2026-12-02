@@ -8,7 +8,7 @@ in regions/regions.json, then run `python scripts/regions.py sync`.
 import json
 from pathlib import Path
 
-_REG = json.loads((Path(__file__).resolve().parents[1] / "regions" / "regions.json").read_text())
+_REG = json.loads((Path(__file__).resolve().parents[1] / "regions" / "regions.json").read_text(encoding="utf-8"))
 
 AREAS = {
     r["id"]: {"box": tuple(r.get("bbox", ())), "crs": r["crs"]["code"], "extent": r.get("extent"),

@@ -1,6 +1,7 @@
 {
  "schema": 1,
- "about": "Relief's colour ramps with no climate modification, light theme: stops in metres (land: height above sea level; sea: water depth, positive). space says how Relief interpolates (oklab or srgb); stepped says whether Relief draws the ramp in classes (the class of the lower stop). checks are colours Relief's own functions give at those values. Written by scripts/colour_ramps.py from scripts/base_tint.py; do not edit by hand.",
+ "about": "Relief's colour ramps with no climate modification, light theme: stops in metres (land: height above sea level; sea: water depth, positive). space says how Relief interpolates (oklab or srgb); stepped says whether Relief draws the ramp in classes (the class of the lower stop). checks are colours Relief's own functions give at those values. A land ramp's climate lists the other climate zones' ramps on the same breaks; Relief blends zones by mixing the colours the ramps give, in sRGB, by zone weight (blend_checks). Written by scripts/colour_ramps.py from scripts/base_tint.py; do not edit by hand. Read by kit-colour.",
+ "blend": "colour = sum over zones of weight x the zone ramp's colour, in sRGB 0 to 255; the pure ramp's weight is 1 minus the others' (base_tint.style_tint, linear_land)",
  "ramps": [
   {
    "id": "terracotta_topography",
@@ -86,6 +87,88 @@
      2400.0,
      "#f7f3ee"
     ]
+   ],
+   "climate": [
+    {
+     "zone": "arid",
+     "stops": [
+      [
+       0.0,
+       "#f1d8b4"
+      ],
+      [
+       60.0,
+       "#f3dcbc"
+      ],
+      [
+       150.0,
+       "#f4dfc4"
+      ],
+      [
+       300.0,
+       "#f2dfc0"
+      ],
+      [
+       500.0,
+       "#eec7a2"
+      ],
+      [
+       800.0,
+       "#e0a380"
+      ],
+      [
+       1100.0,
+       "#cd7f5e"
+      ],
+      [
+       1400.0,
+       "#b55f43"
+      ],
+      [
+       1700.0,
+       "#964734"
+      ],
+      [
+       2000.0,
+       "#803b2d"
+      ],
+      [
+       2400.0,
+       "#f7f3ee"
+      ]
+     ],
+     "source": "base_tint.STYLES['terracotta']['arid']",
+     "checks": [
+      [
+       0.0,
+       "#f1d8b4"
+      ],
+      [
+       312.0,
+       "#f2dfc0"
+      ],
+      [
+       888.0,
+       "#e0a380"
+      ],
+      [
+       1200.0,
+       "#cd7f5e"
+      ],
+      [
+       1704.0,
+       "#964734"
+      ],
+      [
+       2256.0,
+       "#803b2d"
+      ],
+      [
+       2400.0,
+       "#f7f3ee"
+      ]
+     ]
+    }
    ]
   },
   {
@@ -810,6 +893,212 @@
      2000.0,
      "#efeeec"
     ]
+   ],
+   "climate": [
+    {
+     "zone": "boreal",
+     "stops": [
+      [
+       0.0,
+       "#bac7b8"
+      ],
+      [
+       50.0,
+       "#abbcac"
+      ],
+      [
+       150.0,
+       "#9fb0a0"
+      ],
+      [
+       300.0,
+       "#a3ad9f"
+      ],
+      [
+       600.0,
+       "#b0b2a8"
+      ],
+      [
+       1000.0,
+       "#c8bfb4"
+      ],
+      [
+       1500.0,
+       "#d8d4d0"
+      ],
+      [
+       2000.0,
+       "#efeeec"
+      ]
+     ],
+     "source": "base_tint.land_stops('boreal', 'light') at LB",
+     "checks": [
+      [
+       0.0,
+       "#bac7b8"
+      ],
+      [
+       260.0,
+       "#a2ae9f"
+      ],
+      [
+       740.0,
+       "#b8b7ac"
+      ],
+      [
+       1000.0,
+       "#c8bfb4"
+      ],
+      [
+       1420.0,
+       "#d5d1cc"
+      ],
+      [
+       1880.0,
+       "#e9e8e5"
+      ],
+      [
+       2000.0,
+       "#efeeec"
+      ]
+     ]
+    },
+    {
+     "zone": "tundra",
+     "stops": [
+      [
+       0.0,
+       "#e3e5e1"
+      ],
+      [
+       50.0,
+       "#dadcd9"
+      ],
+      [
+       150.0,
+       "#d2d4d0"
+      ],
+      [
+       300.0,
+       "#cbccc8"
+      ],
+      [
+       600.0,
+       "#c7c5c0"
+      ],
+      [
+       1000.0,
+       "#c8bfb4"
+      ],
+      [
+       1500.0,
+       "#d8d4d0"
+      ],
+      [
+       2000.0,
+       "#efeeec"
+      ]
+     ],
+     "source": "base_tint.land_stops('tundra', 'light') at LB",
+     "checks": [
+      [
+       0.0,
+       "#e3e5e1"
+      ],
+      [
+       260.0,
+       "#cdceca"
+      ],
+      [
+       740.0,
+       "#c7c3bc"
+      ],
+      [
+       1000.0,
+       "#c8bfb4"
+      ],
+      [
+       1420.0,
+       "#d5d1cc"
+      ],
+      [
+       1880.0,
+       "#e9e8e5"
+      ],
+      [
+       2000.0,
+       "#efeeec"
+      ]
+     ]
+    },
+    {
+     "zone": "arid",
+     "stops": [
+      [
+       0.0,
+       "#ebe5d6"
+      ],
+      [
+       50.0,
+       "#e2dac6"
+      ],
+      [
+       150.0,
+       "#d8ccb5"
+      ],
+      [
+       300.0,
+       "#cbbba4"
+      ],
+      [
+       600.0,
+       "#bdaa97"
+      ],
+      [
+       1000.0,
+       "#c8bfb4"
+      ],
+      [
+       1500.0,
+       "#d8d4d0"
+      ],
+      [
+       2000.0,
+       "#efeeec"
+      ]
+     ],
+     "source": "base_tint.land_stops('arid', 'light') at LB",
+     "checks": [
+      [
+       0.0,
+       "#ebe5d6"
+      ],
+      [
+       260.0,
+       "#cec0a9"
+      ],
+      [
+       740.0,
+       "#c1b1a1"
+      ],
+      [
+       1000.0,
+       "#c8bfb4"
+      ],
+      [
+       1420.0,
+       "#d5d1cc"
+      ],
+      [
+       1880.0,
+       "#e9e8e5"
+      ],
+      [
+       2000.0,
+       "#efeeec"
+      ]
+     ]
+    }
    ]
   },
   {
@@ -961,6 +1250,82 @@
     [
      7000.0,
      "#131546"
+    ]
+   ]
+  }
+ ],
+ "blend_checks": [
+  {
+   "ramp": "terracotta_topography",
+   "weights": {
+    "arid": 0.5
+   },
+   "checks": [
+    [
+     0.0,
+     "#d2ca94"
+    ],
+    [
+     312.0,
+     "#f2dfc0"
+    ],
+    [
+     888.0,
+     "#e0a380"
+    ],
+    [
+     1200.0,
+     "#cd7f5e"
+    ],
+    [
+     1704.0,
+     "#964734"
+    ],
+    [
+     2256.0,
+     "#803b2d"
+    ],
+    [
+     2400.0,
+     "#f7f3ee"
+    ]
+   ]
+  },
+  {
+   "ramp": "detuned_topography",
+   "weights": {
+    "boreal": 0.3,
+    "tundra": 0.1,
+    "arid": 0.2
+   },
+   "checks": [
+    [
+     0.0,
+     "#d6dccc"
+    ],
+    [
+     260.0,
+     "#c0c2ae"
+    ],
+    [
+     740.0,
+     "#c5beaf"
+    ],
+    [
+     1000.0,
+     "#c8bfb4"
+    ],
+    [
+     1420.0,
+     "#d5d1cc"
+    ],
+    [
+     1880.0,
+     "#e9e8e5"
+    ],
+    [
+     2000.0,
+     "#efeeec"
     ]
    ]
   }

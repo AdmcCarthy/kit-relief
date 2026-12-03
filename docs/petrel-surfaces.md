@@ -44,3 +44,7 @@ A Petrel surface takes one colour table. Climate is therefore carried as its own
 ## Limits
 
 Vertical datums differ: Copernicus heights are on EGM2008 and EMODnet depths on chart datum, so the step at the coast is not unified. Smoothing closes narrow fjords and raises their floors; use the 800 m level where that matters. The `ne_europe` frame stops at 62 N, the Sodir North Sea boundary, so Norway is cut there. Confidence: Derived.
+
+## Pure ramps for other programs
+
+`scripts/colour_ramps.py` writes `preview/colour_ramps.json`: every ramp of the five styles (land as topography, sea as bathymetry) and of Detuned (the temperate land ramp, the shelf and the ocean scales), as stops in metres with no climate modification: the arid ramp and the blend by climate zone are left out. Each ramp says how Relief interpolates it (`oklab` or `srgb`), whether Relief draws it in steps, and carries colours Relief's own functions give at a few values. kit-petrel-export reads it to write Petrel `.alut` tables, stepped and linear (`kpx colours`). `tests/test_colour_ramps.py` keeps the file in step with `base_tint.py`; run the script after a change of stops.

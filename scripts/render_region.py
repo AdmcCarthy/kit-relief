@@ -32,7 +32,7 @@ from rasterio.enums import Resampling
 from rasterio.warp import reproject
 
 ROOT = Path(__file__).resolve().parents[1]
-PLAN = json.loads((ROOT / "regions" / "sources.json").read_text())
+PLAN = json.loads((ROOT / "regions" / "sources.json").read_text(encoding="utf-8"))
 BASE, STEP = -11000.0, 0.5
 CURRENT_SOURCES = {  # what fetch_region.py merges, by region (see regions.json 'fetch')
     "default": ["cop_glo90", "emodnet_dtm_2024", "etopo_2022_60s"],
@@ -90,7 +90,7 @@ def load_current(region: str, cell: float) -> tuple[np.ndarray, list[str], str]:
 
 
 def load_hires(region: str) -> tuple[np.ndarray, float, list[str], str]:
-    meta = json.loads((ROOT / "data" / "raw" / region / "hires.json").read_text())
+    meta = json.loads((ROOT / "data" / "raw" / region / "hires.json").read_text(encoding="utf-8"))
     with rasterio.open(ROOT / "data" / "raw" / region / "hires.tif") as s:
         z = np.nan_to_num(s.read(1), nan=0.0)
     ids = meta["land_sources"] + [x for x in meta["sea_sources"] if x not in meta["land_sources"]]
@@ -164,7 +164,7 @@ def main(region: str, source: str = "auto", cell: float | None = None) -> None:
     if card:
         meta["card"] = {"file": "elev_card.webp", "size": [card[0].shape[1], card[0].shape[0]], "cell": card[1]}
         meta["files"]["elev_card.webp"] = len(card_blob)
-    (out / "meta.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False))
+    (out / "meta.json").write_text(json.dumps(meta, indent=1, ensure_ascii=False), encoding="utf-8")
     mb = len(blob) / 1e6
     warn = ""
     if max(w, h) > PLAN["limits"]["texture_px"]:

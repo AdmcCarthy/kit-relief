@@ -1187,6 +1187,271 @@
         450
       ],
       "built": true
+    },
+    {
+      "id": "petrel_nw_europe",
+      "role": "export",
+      "name": "NW Europe to the top of the North Sea, for Petrel",
+      "description": "Export frame for Petrel grids: Ireland and the Irish margin, Faroe-Shetland, the whole North Sea to 62.3 N, Britain, Benelux, northern France, Germany and southern Scandinavia, as a north-up rectangle in ED50 / UTM 31N so exported grids need no rotation or warp. Not a display frame. Cell goals 200, 400 and 800 m (docs/plan-petrel-frames.md).",
+      "crs": {
+        "code": "EPSG:23031",
+        "name": "ED50 / UTM zone 31N",
+        "towgs84": [
+          -87,
+          -98,
+          -121
+        ],
+        "proj4": "+proj=utm +zone=31 +ellps=intl +towgs84=-87,-98,-121 +units=m +no_defs +type=crs",
+        "epsg": 23031
+      },
+      "design": {
+        "points": [
+          [
+            -10.18998,
+            45.77894
+          ],
+          [
+            20.23594,
+            62.00399
+          ]
+        ],
+        "margin_m": 0,
+        "round_m": 10000,
+        "fit": "outer",
+        "note": "Pinned extent [-530000, 5150000, 1400000, 7000000]: the two points lie 5 km inside the south-west and north-east corners, so rounding outwards to 10 km gives the frame exactly. docs/plan-petrel-frames.md."
+      },
+      "fetch": {
+        "sea": [
+          "emodnet",
+          "etopo"
+        ],
+        "land": [
+          "copernicus"
+        ]
+      },
+      "lods": {
+        "overview": {
+          "cell": 800
+        },
+        "regional": {
+          "cell": 400
+        },
+        "detail": {
+          "cell": 200
+        }
+      },
+      "bathymetry": "shelf",
+      "levels": {
+        "sea": [
+          0,
+          20,
+          50,
+          100,
+          150,
+          200,
+          300,
+          500,
+          1000,
+          1500,
+          2000,
+          3000
+        ],
+        "land": [
+          0,
+          100,
+          250,
+          500,
+          750,
+          1000,
+          1500,
+          2000,
+          3000
+        ]
+      },
+      "coverage": {
+        "points": {
+          "min_inside": 1.0,
+          "margin_m": 20000,
+          "names": {
+            "Ekofisk": [
+              3.21,
+              56.55
+            ],
+            "Troll": [
+              3.72,
+              60.64
+            ],
+            "Corrib": [
+              -10.0,
+              54.35
+            ],
+            "Clair": [
+              -2.53,
+              60.73
+            ],
+            "Groningen": [
+              6.8,
+              53.25
+            ],
+            "Bornholm": [
+              14.9,
+              55.1
+            ]
+          }
+        }
+      },
+      "extent": [
+        -530000,
+        5150000,
+        1400000,
+        7000000
+      ],
+      "bbox": [
+        -16.709,
+        45.718,
+        20.362,
+        63.137
+      ],
+      "size_km": [
+        1930,
+        1850
+      ],
+      "built": false
+    },
+    {
+      "id": "petrel_nw_europe_barents",
+      "role": "export",
+      "name": "NW Europe to the Barents Sea, for Petrel",
+      "description": "Export frame for Petrel grids: frame petrel_nw_europe whole, the Norwegian Sea, Svalbard, Franz Josef Land, Novaya Zemlya, Kola and the Pechora Sea, as a north-up rectangle in ED50 / UTM 33N (Norway's national zone) so exported grids need no rotation or warp. Not a display frame. Cell goals 400 and 800 m (docs/plan-petrel-frames.md).",
+      "crs": {
+        "code": "EPSG:23033",
+        "name": "ED50 / UTM zone 33N",
+        "towgs84": [
+          -87,
+          -98,
+          -121
+        ],
+        "proj4": "+proj=utm +zone=33 +ellps=intl +towgs84=-87,-98,-121 +units=m +no_defs +type=crs",
+        "epsg": 23033
+      },
+      "design": {
+        "points": [
+          [
+            -9.347,
+            43.06043
+          ],
+          [
+            79.8431,
+            74.04908
+          ]
+        ],
+        "margin_m": 0,
+        "round_m": 10000,
+        "fit": "outer",
+        "note": "Pinned extent [-1490000, 5060000, 2130000, 9230000]: the two points lie 5 km inside the south-west and north-east corners, so rounding outwards to 10 km gives the frame exactly. docs/plan-petrel-frames.md."
+      },
+      "fetch": {
+        "sea": [
+          "emodnet",
+          "etopo"
+        ],
+        "land": [
+          "copernicus"
+        ]
+      },
+      "lods": {
+        "regional": {
+          "cell": 800
+        },
+        "detail": {
+          "cell": 400
+        }
+      },
+      "bathymetry": "ocean",
+      "levels": {
+        "sea": [
+          0,
+          20,
+          50,
+          100,
+          150,
+          200,
+          300,
+          500,
+          1000,
+          1500,
+          2000,
+          3000
+        ],
+        "land": [
+          0,
+          100,
+          250,
+          500,
+          750,
+          1000,
+          1500,
+          2000,
+          3000
+        ]
+      },
+      "coverage": {
+        "points": {
+          "min_inside": 1.0,
+          "margin_m": 20000,
+          "names": {
+            "Ekofisk": [
+              3.21,
+              56.55
+            ],
+            "Corrib": [
+              -10.0,
+              54.35
+            ],
+            "Snohvit": [
+              21.3,
+              71.6
+            ],
+            "Johan Castberg": [
+              20.3,
+              72.5
+            ],
+            "Shtokman": [
+              43.0,
+              73.0
+            ],
+            "Prirazlomnoye": [
+              57.3,
+              69.25
+            ],
+            "Svalbard north": [
+              20.0,
+              80.4
+            ],
+            "Novaya Zemlya cape": [
+              65.0,
+              77.0
+            ]
+          }
+        }
+      },
+      "extent": [
+        -1490000,
+        5060000,
+        2130000,
+        9230000
+      ],
+      "bbox": [
+        -54.253,
+        42.997,
+        80.064,
+        83.129
+      ],
+      "size_km": [
+        3620,
+        4170
+      ],
+      "built": false
     }
   ]
 }

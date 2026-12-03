@@ -197,3 +197,47 @@ def test_the_grid_release_names_the_windows_asset(tmp_path, capsys):
     pd.release_grids(dist, "grids-test", "owner/repo", dry_run=True)
     assert "(4 assets)" in capsys.readouterr().out  # two grids, the windows and the manifest
     assert "fetch_data.py --windows" in (dist / "release-notes.md").read_text()
+
+
+def fake_petrel(tmp_path, rid="petrel_nw_europe"):
+    out, raw = tmp_path / "out", tmp_path / "raw"
+    src = out / rid / "petrel"
+    src.mkdir(parents=True)
+    for lod in ("overview", "regional", "detail"):
+        (src / f"{rid}_{lod}_full_zdown.gri").write_bytes(b"gri-" + lod.encode())
+        (src / f"{rid}_{lod}_full_colour_terracotta.tif").write_bytes(b"tif")
+    for n in ("colourbar_elevation.png", "colour_schemes.csv", "ATTRIBUTION.txt", "runs.json"):
+        (src / n).write_text('{"built": "2026-12-02"}' if n == "runs.json" else "Copernicus DEM GLO-90\nEMODnet 2024" if n.startswith("ATTR") else "x")
+    (raw / rid).mkdir(parents=True)
+    (raw / rid / "hires.tif").write_bytes(b"grid")
+    (raw / rid / "hires.json").write_text(json.dumps({"cell_m": 200, "size": [10, 10], "land_sources": ["cop_glo90"], "sea_sources": [], "attribution": ["EMODnet 2024", "© DLR e.V. 2010–2014"]}), encoding="utf-8")
+    return out, raw
+
+
+def test_petrel_build_packs_one_asset_per_level_and_the_merged_grid(tmp_path):
+    out, raw = fake_petrel(tmp_path)
+    dist = tmp_path / "dist"
+    plan = {"sources": {"cop_glo90": {}}}
+    m = pd.build_petrel(out, raw, dist, plan, ["petrel_nw_europe"])
+    f = m["frames"]["petrel_nw_europe"]
+    assert m["kind"] == "petrel" and f["crs"] == "EPSG:23031" and f["built"] == "2026-12-02"
+    assert {e["file"] for e in f["levels"].values()} == {f"relief-petrel-petrel_nw_europe-{c}m.tar.gz" for c in (800, 400, 200)}
+    with tarfile.open(dist / f["levels"]["detail"]["file"]) as tar:
+        names = tar.getnames()
+    assert "petrel_nw_europe/petrel/petrel_nw_europe_detail_full_zdown.gri" in names and "petrel_nw_europe/petrel/colour_schemes.csv" in names
+    assert not any("_overview_" in n or "_regional_" in n for n in names)  # each level carries only its own grids
+    assert f["merged"]["file"] == "relief-petrel-petrel_nw_europe-merged.tar.gz" and f["merged"]["cell_m"] == 200
+    assets = pd.release_petrel(dist, "petrel-test", None, dry_run=True)
+    assert [a.name for a in assets][-1] == "manifest.json" and len(assets) == 5
+    notes = (dist / "release-notes.md").read_text(encoding="utf-8")
+    assert "| `relief-petrel-petrel_nw_europe-200m.tar.gz` | petrel_nw_europe | EPSG:23031 | 200 m |" in notes and "- EMODnet 2024" in notes
+    assert "- Copernicus DEM GLO-90: © DLR e.V. 2010–2014" in notes and "\n- © DLR" not in notes
+
+
+def test_petrel_build_refuses_a_display_frame_and_an_oversized_asset(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit):
+        pd.export_frames(["north_sea"])
+    out, raw = fake_petrel(tmp_path)
+    monkeypatch.setattr(pd, "ASSET_LIMIT", 10)
+    with pytest.raises(SystemExit, match="2 GiB"):
+        pd.build_petrel(out, raw, tmp_path / "dist", {"sources": {}}, ["petrel_nw_europe"])

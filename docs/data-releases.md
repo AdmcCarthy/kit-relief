@@ -119,3 +119,22 @@ windows are 0.5 to 3 MB each and live in `data/raw/` (ignored); they are also th
 `regions`), packed by `publish_data.py grids-build` when any window is built. `fetch_data.py --windows` downloads it, checks the
 sha256 and unpacks it into `data/raw/` (`<frame>/windows/<name>.tif`); or a consumer rebuilds the windows with `window.py run --all`
 (a minute or two of WCS requests). Releases made before 15 November 2026 list no windows; `grids-2026-11-15` does.
+## Petrel exports
+
+The export frames (`"role": "export"`: `petrel_nw_europe`, `petrel_nw_europe_barents`; docs/plan-petrel-frames.md) are released in a third
+series, tagged `petrel-YYYY-MM-DD`, so the `data-` and `grids-` series and `fetch_data.py` are untouched. Each frame and level is one asset,
+`relief-petrel-<frame>-<cell>m.tar.gz` (members `<frame>/petrel/...`: the Irap binary grids, elevation and colour GeoTIFFs with world files,
+previews, and the frame's colour bars, legends and `ATTRIBUTION.txt` in every one), and each frame's merged grid is
+`relief-petrel-<frame>-merged.tar.gz` (members `<frame>/hires.*`, as in a grids release). `manifest.json` lists them under `frames` with
+sha256 and sizes. The release is created with `--latest=false`, so the grids release stays the repository's Latest.
+
+```
+uv run python scripts/petrel_surfaces.py petrel_nw_europe --lods overview,regional,detail
+uv run python scripts/petrel_surfaces.py petrel_nw_europe_barents --lods regional,detail
+uv run python scripts/publish_data.py petrel-build                          # dist/petrel/ (about 3.7 GB)
+uv run python scripts/publish_data.py petrel-release --dry-run              # the gh command, assets and sizes
+uv run python scripts/publish_data.py petrel-release --tag petrel-2026-12-02
+```
+
+`petrel-build` refuses an asset of 2 GiB or more (GitHub's limit); the largest, each frame's finest level, is about 1.2 GB. Download an asset
+from the release page and unpack it anywhere: `tar -xzf relief-petrel-petrel_nw_europe-400m.tar.gz`.

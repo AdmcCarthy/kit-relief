@@ -27,7 +27,7 @@ EDGE_N = 200  # points per edge when projecting a lon/lat box or unprojecting an
 
 
 def load(path: Path = REG / "regions.json") -> dict:
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def crs_of(region: dict) -> CRS:
@@ -104,10 +104,12 @@ def sync() -> None:
         r["built"] = (ROOT / "data" / "out" / r["id"] / "manifest.json").exists()  # layers committed under data/out
         crs = crs_of(r)
         r["crs"]["proj4"] = crs.to_proj4() or ""
+        if "towgs84" in r["crs"]:  # a PROJ string drops the datum shift of a non-WGS 84 datum (ED50): keep it for proj4js
+            r["crs"]["proj4"] = r["crs"]["proj4"].replace(" +units", " +towgs84=" + ",".join(str(v) for v in r["crs"]["towgs84"]) + " +units")
         r["crs"]["epsg"] = crs.to_epsg()
         feats.append({"type": "Feature", "properties": {"id": r["id"], "name": r["name"], "crs": r["crs"]["code"]},
                       "geometry": json.loads(json.dumps(outline(r).__geo_interface__))})
-    (REG / "regions.json").write_text(json.dumps(reg, indent=2, ensure_ascii=False) + "\n")
+    (REG / "regions.json").write_text(json.dumps(reg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (REG / "regions.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": feats}, separators=(",", ":")))
     show()
 

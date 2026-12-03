@@ -311,5 +311,105 @@
     }
    }
   }
+ },
+ "petrel_nw_europe": {
+  "points": {
+   "total": 6,
+   "inside": 6,
+   "names": {
+    "Ekofisk": {
+     "lon": 3.21,
+     "lat": 56.55,
+     "edge_distance_m": 732471,
+     "inside": true
+    },
+    "Troll": {
+     "lon": 3.72,
+     "lat": 60.64,
+     "edge_distance_m": 276878,
+     "inside": true
+    },
+    "Corrib": {
+     "lon": -10.0,
+     "lat": 54.35,
+     "edge_distance_m": 187483,
+     "inside": true
+    },
+    "Clair": {
+     "lon": -2.53,
+     "lat": 60.73,
+     "edge_distance_m": 254367,
+     "inside": true
+    },
+    "Groningen": {
+     "lon": 6.8,
+     "lat": 53.25,
+     "edge_distance_m": 646416,
+     "inside": true
+    },
+    "Bornholm": {
+     "lon": 14.9,
+     "lat": 55.1,
+     "edge_distance_m": 142490,
+     "inside": true
+    }
+   }
+  }
+ },
+ "petrel_nw_europe_barents": {
+  "points": {
+   "total": 8,
+   "inside": 8,
+   "names": {
+    "Ekofisk": {
+     "lon": 3.21,
+     "lat": 56.55,
+     "edge_distance_m": 1267263,
+     "inside": true
+    },
+    "Corrib": {
+     "lon": -10.0,
+     "lat": 54.35,
+     "edge_distance_m": 382964,
+     "inside": true
+    },
+    "Snohvit": {
+     "lon": 21.3,
+     "lat": 71.6,
+     "edge_distance_m": 1273904,
+     "inside": true
+    },
+    "Johan Castberg": {
+     "lon": 20.3,
+     "lat": 72.5,
+     "edge_distance_m": 1177246,
+     "inside": true
+    },
+    "Shtokman": {
+     "lon": 43.0,
+     "lat": 73.0,
+     "edge_distance_m": 746572,
+     "inside": true
+    },
+    "Prirazlomnoye": {
+     "lon": 57.3,
+     "lat": 69.25,
+     "edge_distance_m": 75318,
+     "inside": true
+    },
+    "Svalbard north": {
+     "lon": 20.0,
+     "lat": 80.4,
+     "edge_distance_m": 299556,
+     "inside": true
+    },
+    "Novaya Zemlya cape": {
+     "lon": 65.0,
+     "lat": 77.0,
+     "edge_distance_m": 174035,
+     "inside": true
+    }
+   }
+  }
  }
 }

@@ -135,6 +135,23 @@ def read_hires(
     return np.nan_to_num(z, nan=0.0), tr, {"kind": "hires", "cell": cell}
 
 
+def same_crs(a, b, extent) -> bool:
+    """Two CRSs that place the frame's corners and centre within a metre of each other are the same here, whatever their
+    names (a GeoTIFF written from a proj4 string loses its EPSG name but not its geometry)."""
+    from pyproj import Transformer
+
+    if a.equals(b, ignore_axis_order=True):
+        return True
+    x0, y0, x1, y1 = extent
+    xs, ys = [x0, x1, x0, x1, (x0 + x1) / 2], [y0, y0, y1, y1, (y0 + y1) / 2]
+    try:
+        lon, lat = Transformer.from_crs(b, "EPSG:4326", always_xy=True).transform(xs, ys)
+        bx, by = Transformer.from_crs("EPSG:4326", a, always_xy=True).transform(lon, lat)
+    except Exception:  # noqa: BLE001 - a CRS that cannot be transformed is not the same
+        return False
+    return max(max(abs(p - q) for p, q in zip(bx, xs)), max(abs(p - q) for p, q in zip(by, ys))) < 1.0
+
+
 def read_grid(
     path: Path, crs: str, extent: tuple[float, float, float, float]
 ) -> tuple[np.ndarray, rasterio.Affine, dict]:
@@ -143,7 +160,7 @@ def read_grid(
     from pyproj import CRS
 
     with rasterio.open(path) as r:
-        if r.crs is None or not CRS.from_user_input(r.crs.to_wkt()).equals(CRS.from_user_input(crs), ignore_axis_order=True):
+        if r.crs is None or not same_crs(CRS.from_user_input(r.crs.to_wkt()), CRS.from_user_input(crs), extent):
             raise ValueError(f"{path}: CRS {r.crs} is not the region's {crs}")
         b = r.bounds
         tol = r.res[0]

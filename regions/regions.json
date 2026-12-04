@@ -1452,6 +1452,126 @@
         4170
       ],
       "built": false
+    },
+    {
+      "id": "north_sea_uk",
+      "name": "North Sea with mid-Britain",
+      "description": "The North Sea from mid-Britain (the Pennines and the Irish Sea coast) to Jutland and the Skagerrak, and from the Wash to the North Sea's northern limit at 62 N with the edge of the Norwegian Sea beyond, in ETRS89 / UTM 31N (central meridian 3 E, through the Central Graben). Made 2026-12-04 for the palaeogeographic maps of kit-palaeogeography; not built: no terrain is fetched for it.",
+      "crs": {
+        "code": "EPSG:25831",
+        "proj4": "+proj=utm +zone=31 +ellps=GRS80 +units=m +no_defs +type=crs",
+        "epsg": 25831,
+        "name": "ETRS89 / UTM zone 31N"
+      },
+      "design": {
+        "lonlat_box": [
+          -6.5,
+          52.5,
+          11.0,
+          62.8
+        ],
+        "fit": "outer"
+      },
+      "fetch": {
+        "step_deg": 0.004166666666666667,
+        "sea": [
+          "emodnet",
+          "etopo"
+        ],
+        "land": [
+          "copernicus",
+          "etopo"
+        ]
+      },
+      "lods": {
+        "overview": {
+          "cell": 2000
+        },
+        "regional": {
+          "cell": 900
+        },
+        "detail": {
+          "cell": 300
+        }
+      },
+      "bathymetry": "shelf",
+      "built": false,
+      "extent": [
+        -150000,
+        5810000,
+        1050000,
+        7000000
+      ],
+      "bbox": [
+        -9.71,
+        52.047,
+        13.801,
+        63.139
+      ],
+      "size_km": [
+        1200,
+        1190
+      ]
+    },
+    {
+      "id": "ne_europe_north",
+      "name": "NE Europe to the Norwegian Sea",
+      "description": "North-east Europe as ne_europe (UK, Norwegian North Sea, Denmark, the Netherlands, Germany, Poland) carried north past the 62 N boundary of the North Sea to 65 N, so that the change to the Norwegian Sea (Møre Basin, the margin off Trøndelag) is in the frame, in ETRS89 LAEA. Made 2026-12-04 for the palaeogeographic maps of kit-palaeogeography; not built: no terrain is fetched for it.",
+      "crs": {
+        "code": "EPSG:3035",
+        "proj4": "+proj=laea +lat_0=52 +lon_0=10 +x_0=4321000 +y_0=3210000 +ellps=GRS80 +units=m +no_defs +type=crs",
+        "epsg": 3035,
+        "name": "ETRS89 / LAEA Europe"
+      },
+      "design": {
+        "lonlat_box": [
+          -8.0,
+          47.5,
+          26.0,
+          65.0
+        ],
+        "fit": "outer"
+      },
+      "fetch": {
+        "step_deg": 0.008333333333333333,
+        "sea": [
+          "emodnet",
+          "etopo"
+        ],
+        "land": [
+          "copernicus",
+          "etopo"
+        ]
+      },
+      "lods": {
+        "overview": {
+          "cell": 4000
+        },
+        "regional": {
+          "cell": 2000
+        },
+        "detail": {
+          "cell": 800
+        }
+      },
+      "bathymetry": "shelf",
+      "built": false,
+      "extent": [
+        2970000,
+        2700000,
+        5520000,
+        4770000
+      ],
+      "bbox": [
+        -17.924,
+        45.955,
+        35.068,
+        66.051
+      ],
+      "size_km": [
+        2550,
+        2070
+      ]
     }
   ]
 }

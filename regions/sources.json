@@ -694,6 +694,34 @@
         "etopo_2022_60s"
       ],
       "gain": "Export frame for Petrel (docs/plan-petrel-frames.md). Merged once at 400 m in ED50 / UTM 33N (`build_hires.py run petrel_nw_europe_barents --cell 400`): GLO-90 on land, EMODnet's 115 m to 43 E, IBCAO 5.2 at 400 m east of 43 E and north of Svalbard, ETOPO only where both are empty. The 400 and 800 m Petrel grids are averaged from that one grid."
+    },
+    "north_sea_uk": {
+      "gain": "Palaeogeographic frame of kit-palaeogeography (2026-12-04): the North Sea with mid-Britain in ETRS89 / UTM 31N. Merged once at 800 m from GLO-90 and EMODnet, ETOPO only where EMODnet has no value; the present-day ground under the Quaternary slices and the envelope of the old highs.",
+      "land": [
+        "cop_glo90"
+      ],
+      "sea": [
+        "emodnet_dtm_2024",
+        "etopo_2022_60s"
+      ],
+      "web_cell_m": {
+        "hires": 800,
+        "now": 800
+      }
+    },
+    "ne_europe_north": {
+      "gain": "Palaeogeographic frame of kit-palaeogeography (2026-12-04): NE Europe to the Norwegian Sea in ETRS89 / LAEA. Merged once at 800 m from GLO-90 and EMODnet, ETOPO beyond EMODnet's reach; the present-day ground under the Quaternary slices and the envelope of the old highs.",
+      "land": [
+        "cop_glo90"
+      ],
+      "sea": [
+        "emodnet_dtm_2024",
+        "etopo_2022_60s"
+      ],
+      "web_cell_m": {
+        "hires": 800,
+        "now": 800
+      }
     }
   }
 }

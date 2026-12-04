@@ -25,6 +25,11 @@ print pixel (never up); contours are traced on a grid at least as fine as half a
 0.04 mm, smoothed (Chaikin x2), re-thinned and dropped under 4 mm; intervals step with scale (sea/land m: 25/50 to 1:250k,
 50/100 to 1:750k, 100/200 to 1:2.5M, 250/500 to 1:7.5M, then 500/1000).
 
+**Any grid (`--grid PATH`, 2026-12-04).** A float32 GeoTIFF made elsewhere, in the region's CRS and inside its frame (a
+palaeogeographic surface of kit-palaeogeography, a model), is shaded and contoured by the same rules in place of the terrain;
+no build or fetch is needed for the region. A grid in another CRS or reaching outside the frame is refused. Missing cells are
+drawn at 0 m and counted in `layers.json` (`source.nodata_cells`).
+
 **Source.** `auto` and `tiles` read the committed pyramid (`data/out/<region>/tiles`), so the product is reproducible
 from the repo; `hires` reads `data/raw/<region>/hires.tif`. The scripts never fetch.
 

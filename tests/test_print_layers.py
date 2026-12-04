@@ -106,3 +106,36 @@ def test_build_writes_all_layers_and_manifest(tmp_path):
     zs = {f["properties"]["z"] for f in gj["features"]}
     assert 0 not in zs and all(abs(z) % 50 == 0 for z in zs)
     assert json.loads((tmp_path / "layers.json").read_text())["attribution"]
+
+
+def test_grid_entry_shades_and_contours_any_grid_on_a_region_frame(tmp_path):
+    """--grid: a made-up cone on the central_graben frame is shaded and contoured by the same rules; a grid in another CRS is refused."""
+    import json as _json
+
+    import numpy as _np
+    import pytest as _pytest
+    import rasterio as _rio
+
+    import print_layers as pl
+    from regions import load as _load
+
+    reg = {r["id"]: r for r in _load()["regions"]}["central_graben"]
+    x0, y0, x1, y1 = reg["extent"]
+    cell = 2000.0
+    w, h = int((x1 - x0) // cell), int((y1 - y0) // cell)
+    yy, xx = _np.mgrid[0:h, 0:w]
+    cone = (1500.0 - 12.0 * _np.hypot(xx - w / 2, yy - h / 2)).astype("float32")
+    path = tmp_path / "cone.tif"
+    prof = dict(driver="GTiff", height=h, width=w, count=1, dtype="float32", crs=reg["crs"]["code"],
+                transform=_rio.Affine(cell, 0, x0, 0, -cell, y1))
+    with _rio.open(path, "w", **prof) as dst:
+        dst.write(cone, 1)
+    m = pl.build("central_graben", 4_000_000, 127, tmp_path / "out", layers=("hillshade", "contours", "coast"), grid=path)
+    assert m["source"]["kind"] == "grid" and (tmp_path / "out" / "hillshade.tif").exists()
+    contours = _json.loads((tmp_path / "out" / "contours.geojson").read_text())
+    assert contours["features"]                                  # the cone's flanks give contours
+    bad = tmp_path / "bad.tif"
+    with _rio.open(bad, "w", **{**prof, "crs": "EPSG:4326"}) as dst:
+        dst.write(cone, 1)
+    with _pytest.raises(ValueError):
+        pl.build("central_graben", 4_000_000, 127, tmp_path / "out2", layers=("hillshade",), grid=bad)

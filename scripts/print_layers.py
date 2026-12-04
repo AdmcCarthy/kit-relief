@@ -135,6 +135,28 @@ def read_hires(
     return np.nan_to_num(z, nan=0.0), tr, {"kind": "hires", "cell": cell}
 
 
+def read_grid(
+    path: Path, crs: str, extent: tuple[float, float, float, float]
+) -> tuple[np.ndarray, rasterio.Affine, dict]:
+    """Any elevation grid in place of the terrain (`--grid`): a float32 GeoTIFF in the region's CRS and inside its frame, made
+    elsewhere (a palaeogeographic surface, a model). Shaded and contoured by the same rules; never resampled up."""
+    from pyproj import CRS
+
+    with rasterio.open(path) as r:
+        if r.crs is None or not CRS.from_user_input(r.crs.to_wkt()).equals(CRS.from_user_input(crs), ignore_axis_order=True):
+            raise ValueError(f"{path}: CRS {r.crs} is not the region's {crs}")
+        b = r.bounds
+        tol = r.res[0]
+        if b.left < extent[0] - tol or b.bottom < extent[1] - tol or b.right > extent[2] + tol or b.top > extent[3] + tol:
+            raise ValueError(f"{path}: bounds {tuple(b)} reach outside the region's extent {extent}")
+        z = r.read(1).astype("float32")
+        tr = r.transform
+        cell = r.res[0]
+    nodata = ~np.isfinite(z)
+    return np.where(nodata, 0.0, z).astype("float32"), tr, {"kind": "grid", "path": str(path), "cell": cell,
+                                                           "nodata_cells": int(nodata.sum()), "nodata_as": 0.0}
+
+
 def block_mean(a: np.ndarray, f: int) -> np.ndarray:
     if f <= 1:
         return a
@@ -337,6 +359,7 @@ def build(
     interval_sea: float | None = None,
     interval_land: float | None = None,
     shade_model: str = "sky",
+    grid: Path | None = None,
 ) -> dict:
     t0 = time.perf_counter()
     reg = {r["id"]: r for r in load()["regions"]}[region]
@@ -345,9 +368,12 @@ def build(
     pm = scale * 25.4 / dpi / 1000.0
     out.mkdir(parents=True, exist_ok=True)
     use_hires = source == "hires"
-    z, tr, src = (
-        read_hires(region, extent) if use_hires else read_tiles(region, extent, pm)
-    )
+    if grid is not None:
+        z, tr, src = read_grid(Path(grid), crs, extent)
+    else:
+        z, tr, src = (
+            read_hires(region, extent) if use_hires else read_tiles(region, extent, pm)
+        )
     meta_demo = ROOT / "data" / "out" / region / "demo" / "meta.json"
     dm = json.loads(meta_demo.read_text()) if meta_demo.exists() else {}
     attribution = list(
@@ -465,6 +491,11 @@ def main() -> None:
     )
     p.add_argument("--layers", default="elevation,zones,hillshade,contours")
     p.add_argument("--source", choices=["auto", "tiles", "hires"], default="auto")
+    p.add_argument(
+        "--grid",
+        type=Path,
+        help="a float32 GeoTIFF in the region's CRS and frame, shaded and contoured in place of the terrain (no fetch, no build needed)",
+    )
     p.add_argument("--interval-sea", type=float)
     p.add_argument("--interval-land", type=float)
     p.add_argument(
@@ -485,6 +516,7 @@ def main() -> None:
         a.interval_sea,
         a.interval_land,
         a.shade_model,
+        a.grid,
     )
     print(
         f"{a.region} 1:{a.scale:,.0f} {a.dpi} dpi: source {m['source']['kind']} level cell {m['source']['cell']:g} m, {m['seconds']} s"

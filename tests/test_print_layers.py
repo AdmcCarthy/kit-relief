@@ -139,3 +139,28 @@ def test_grid_entry_shades_and_contours_any_grid_on_a_region_frame(tmp_path):
         dst.write(cone, 1)
     with _pytest.raises(ValueError):
         pl.build("central_graben", 4_000_000, 127, tmp_path / "out2", layers=("hillshade",), grid=bad)
+
+
+def test_ground_layer_tints_and_shades_a_grid(tmp_path):
+    import numpy as _np
+    import rasterio as _rio
+
+    import print_layers as pl
+    from regions import load as _load
+
+    reg = {r["id"]: r for r in _load()["regions"]}["central_graben"]
+    x0, y0, x1, y1 = reg["extent"]
+    cell = 4000.0
+    w, h = int((x1 - x0) // cell), int((y1 - y0) // cell)
+    yy, xx = _np.mgrid[0:h, 0:w]
+    z = (800.0 - 15.0 * _np.hypot(xx - w / 2, yy - h / 2)).astype("float32")   # land in the middle, sea round it
+    path = tmp_path / "g.tif"
+    with _rio.open(path, "w", driver="GTiff", height=h, width=w, count=1, dtype="float32", crs=reg["crs"]["code"],
+                   transform=_rio.Affine(cell, 0, x0, 0, -cell, y1)) as d:
+        d.write(z, 1)
+    m = pl.build("central_graben", cell * 127 / 0.0254, 127, tmp_path / "o", layers=("ground",), grid=path)
+    with _rio.open(tmp_path / "o" / "ground.tif") as r:
+        rgb = r.read()
+    assert rgb.shape[0] == 3 and m["files"]["ground"]["style"]
+    land, sea = rgb[:, h // 2, w // 2], rgb[:, 1, 1]
+    assert land[0] > land[2] and sea[2] >= sea[0]                    # warm land, cool sea

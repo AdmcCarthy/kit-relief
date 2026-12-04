@@ -174,6 +174,32 @@ def read_grid(
                                                            "nodata_cells": int(nodata.sum()), "nodata_as": 0.0}
 
 
+def ground_layer(out: Path, z: np.ndarray, tr, cell: float, crs: str, shade_model: str, arid: Path | None = None) -> dict:
+    """The finished ground of the default style (base_tint.py): its tint with the shade laid on as the style says, as an RGB
+    GeoTIFF at the print pixel. `arid` is an optional grid of the arid weight (0 to 1) on the same cells, as Relief's own grounds
+    take from the climate zones."""
+    from base_tint import DEFAULT, shaded, style_key, style_tint
+
+    mult = sky_hillshade(z, cell) if shade_model == "sky" else (hard_hillshade(z, cell) if shade_model == "hard" else soft_hillshade(z, cell))
+    shade = np.clip(0.5 * mult, 0, 1)                    # print-layer multiplier (1 flat) to the style's shade (0.5 flat)
+    a = None
+    if arid is not None:
+        with rasterio.open(arid) as r:
+            a = np.nan_to_num(r.read(1).astype("float32"))
+        if a.shape != z.shape:
+            raise ValueError(f"{arid}: shape {a.shape} is not the ground's {z.shape}")
+    img = np.empty(z.shape + (3,), dtype="uint8")
+    for r0 in range(0, z.shape[0], 512):
+        b = slice(r0, r0 + 512)
+        img[b] = np.round(shaded(style_tint(z[b], DEFAULT, None if a is None else a[b]), shade[b], z[b], DEFAULT)).astype("uint8")
+    with rasterio.open(out / "ground.tif", "w", driver="GTiff", height=z.shape[0], width=z.shape[1], count=3, dtype="uint8",
+                       crs=crs, transform=tr, compress="deflate", photometric="RGB") as dst:
+        dst.write(np.moveaxis(img, -1, 0))
+    return {"file": "ground.tif", "style": DEFAULT, "cell": cell, "arid": str(arid) if arid else None,
+            "key": style_key(DEFAULT, float(z.min()), float(z.max())),
+            "note": "tint and shade together; draw with the data over it and no hillshade on top"}
+
+
 def block_mean(a: np.ndarray, f: int) -> np.ndarray:
     if f <= 1:
         return a
@@ -377,6 +403,7 @@ def build(
     interval_land: float | None = None,
     shade_model: str = "sky",
     grid: Path | None = None,
+    arid: Path | None = None,
 ) -> dict:
     t0 = time.perf_counter()
     reg = {r["id"]: r for r in load()["regions"]}[region]
@@ -452,6 +479,8 @@ def build(
                     "note": "soft six-light shade x (1 - sky_strength x (1 - sky-view factor)) (docs/sky-view.md)",
                 }
             )
+    if "ground" in layers:
+        manifest["files"]["ground"] = ground_layer(out, zs, ztr, zcell, crs, shade_model, arid)
     sea_i, land_i = intervals_for(scale)
     sea_i, land_i = interval_sea or sea_i, interval_land or land_i
     if "contours" in layers or "coast" in layers:
@@ -508,6 +537,7 @@ def main() -> None:
     )
     p.add_argument("--layers", default="elevation,zones,hillshade,contours")
     p.add_argument("--source", choices=["auto", "tiles", "hires"], default="auto")
+    p.add_argument("--arid", type=Path, help="with the ground layer: a grid of the arid weight (0 to 1) on the same cells")
     p.add_argument(
         "--grid",
         type=Path,
@@ -534,6 +564,7 @@ def main() -> None:
         a.interval_land,
         a.shade_model,
         a.grid,
+        a.arid,
     )
     print(
         f"{a.region} 1:{a.scale:,.0f} {a.dpi} dpi: source {m['source']['kind']} level cell {m['source']['cell']:g} m, {m['seconds']} s"

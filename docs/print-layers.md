@@ -30,6 +30,11 @@ palaeogeographic surface of kit-palaeogeography, a model), is shaded and contour
 no build or fetch is needed for the region. A grid in another CRS or reaching outside the frame is refused. Missing cells are
 drawn at 0 m and counted in `layers.json` (`source.nodata_cells`).
 
+**Terrain on a consumer's grid (`scripts/terrain_on.py <region> --cell M --out PATH`, 2026-12-04).** Cuts the region's
+terrain (its `hires.tif`, else `fine/elevation.tif`) onto a grid anchored at the region's west and north edges, ceil(width /
+cell) by ceil(height / cell), the rule `build_hires.py` merges by, by averaging; a cell finer than the source is refused. For a
+consumer that works on a grid of its own (kit-palaeogeography's frames), so it never resamples terrain itself.
+
 **Source.** `auto` and `tiles` read the committed pyramid (`data/out/<region>/tiles`), so the product is reproducible
 from the repo; `hires` reads `data/raw/<region>/hires.tif`. The scripts never fetch.
 

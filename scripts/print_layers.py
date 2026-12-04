@@ -413,7 +413,7 @@ def build(
     out.mkdir(parents=True, exist_ok=True)
     use_hires = source == "hires"
     if grid is not None:
-        z, tr, src = read_grid(Path(grid), crs, extent)
+        z, tr, src = read_grid(Path(grid), reg["crs"].get("proj4") or crs, extent)   # the region's full definition, datum shift and all
     else:
         z, tr, src = (
             read_hires(region, extent) if use_hires else read_tiles(region, extent, pm)
